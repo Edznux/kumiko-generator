@@ -17,7 +17,6 @@ interface AppState {
   triangleOrientation: "up" | "sideways";
   backgroundColor: string;
   strokeWidth: number;
-  renderMode: "single" | "tessellation";
   showGrid: boolean;
   gridLineColor: string;
 }
@@ -52,7 +51,6 @@ export class KumikoApp {
       triangleOrientation: "up",
       backgroundColor: "#ecf0f1",
       strokeWidth: 2,
-      renderMode: "tessellation",
       showGrid: true,
       gridLineColor: "#cccccc",
     };
@@ -115,12 +113,12 @@ export class KumikoApp {
 
     const controlsHTML = `
       <div class="controls-grid">
-        <!-- Pattern Selection -->
+        <!-- Pattern Selection Grid -->
         <div class="control-group">
-          <label for="pattern-select">Pattern:</label>
-          <select id="pattern-select" class="control-input">
-            ${this.createPatternOptions()}
-          </select>
+          <label>Select Pattern:</label>
+          <div class="pattern-grid" id="pattern-grid">
+            ${this.createPatternGrid()}
+          </div>
         </div>
 
         <!-- Pattern Info -->
@@ -148,23 +146,6 @@ export class KumikoApp {
               <input type="radio" name="orientation" value="sideways"
                      ${this.state.triangleOrientation === "sideways" ? "checked" : ""}>
               <span>Sideways ▶</span>
-            </label>
-          </div>
-        </div>
-
-        <!-- Render Mode -->
-        <div class="control-group">
-          <label>Render Mode:</label>
-          <div class="radio-group">
-            <label class="radio-label">
-              <input type="radio" name="renderMode" value="single"
-                     ${this.state.renderMode === "single" ? "checked" : ""}>
-              <span>Single</span>
-            </label>
-            <label class="radio-label">
-              <input type="radio" name="renderMode" value="tessellation"
-                     ${this.state.renderMode === "tessellation" ? "checked" : ""}>
-              <span>Tessellation</span>
             </label>
           </div>
         </div>
@@ -236,19 +217,51 @@ export class KumikoApp {
     `;
 
     this.controls.innerHTML = controlsHTML;
+    this.renderPatternPreviews();
     this.attachEventListeners();
     this.updatePatternInfo();
   }
 
-  private createPatternOptions(): string {
-    return getPatternNames()
+  private createPatternGrid(): string {
+    const patterns = getPatternNames();
+    return patterns
       .map((name) => {
         const pattern = KUMIKO_PATTERNS[name];
-        return `<option value="${name}" ${name === this.state.selectedPattern ? "selected" : ""}>
-          ${pattern.name} (${pattern.nameJapanese})
-        </option>`;
+        const isSelected = name === this.state.selectedPattern;
+        return `
+          <div class="pattern-item ${isSelected ? "selected" : ""}" data-pattern="${name}">
+            <canvas class="pattern-preview" width="80" height="80" data-pattern="${name}"></canvas>
+            <div class="pattern-name">${pattern.name}</div>
+          </div>
+        `;
       })
       .join("");
+  }
+
+  private renderPatternPreviews(): void {
+    const patterns = getPatternNames();
+    patterns.forEach((patternName) => {
+      const canvas = document.querySelector(
+        `canvas[data-pattern="${patternName}"]`,
+      ) as HTMLCanvasElement;
+      if (canvas) {
+        const ctx = canvas.getContext("2d");
+        if (ctx) {
+          const pattern = KUMIKO_PATTERNS[patternName];
+          const previewRenderer = new KumikoRenderer(canvas);
+          const previewOptions: RenderOptions = {
+            size: 60,
+            colors: ["#333333"],
+            triangleOrientation: "up",
+            backgroundColor: "white",
+            strokeWidth: 1,
+            gridLineColor: "#ddd",
+            showGrid: false,
+          };
+          previewRenderer.renderSingle(pattern, previewOptions);
+        }
+      }
+    });
   }
 
   private createColorInputs(): string {
@@ -265,14 +278,23 @@ export class KumikoApp {
   }
 
   private attachEventListeners(): void {
-    // Pattern selection
-    const patternSelect = document.getElementById(
-      "pattern-select",
-    ) as HTMLSelectElement;
-    patternSelect?.addEventListener("change", (e) => {
-      this.state.selectedPattern = (e.target as HTMLSelectElement).value;
-      this.updatePatternInfo();
-      this.render();
+    // Pattern selection from grid
+    document.querySelectorAll(".pattern-item").forEach((item) => {
+      item.addEventListener("click", (e) => {
+        const patternName = (e.currentTarget as HTMLElement).dataset.pattern;
+        if (patternName) {
+          // Remove selected class from all items
+          document.querySelectorAll(".pattern-item").forEach((i) => {
+            i.classList.remove("selected");
+          });
+          // Add selected class to clicked item
+          (e.currentTarget as HTMLElement).classList.add("selected");
+
+          this.state.selectedPattern = patternName;
+          this.updatePatternInfo();
+          this.render();
+        }
+      });
     });
 
     // Size control
@@ -291,16 +313,6 @@ export class KumikoApp {
       radio.addEventListener("change", (e) => {
         this.state.triangleOrientation = (e.target as HTMLInputElement)
           .value as "up" | "sideways";
-        this.render();
-      });
-    });
-
-    // Render mode
-    document.querySelectorAll('input[name="renderMode"]').forEach((radio) => {
-      radio.addEventListener("change", (e) => {
-        this.state.renderMode = (e.target as HTMLInputElement).value as
-          | "single"
-          | "tessellation";
         this.render();
       });
     });
@@ -424,11 +436,6 @@ export class KumikoApp {
   }
 
   private filterPatterns(filter: string): void {
-    const patternSelect = document.getElementById(
-      "pattern-select",
-    ) as HTMLSelectElement;
-    if (!patternSelect) return;
-
     let patterns;
     switch (filter) {
       case "simple":
@@ -445,18 +452,27 @@ export class KumikoApp {
         patterns = Object.values(KUMIKO_PATTERNS);
     }
 
-    const options = patterns
+    // Get the pattern names that match the filter
+    const filteredPatternNames = patterns
       .map((pattern) => {
-        const key = Object.keys(KUMIKO_PATTERNS).find(
+        return Object.keys(KUMIKO_PATTERNS).find(
           (k) => KUMIKO_PATTERNS[k] === pattern,
         );
-        return `<option value="${key}" ${key === this.state.selectedPattern ? "selected" : ""}>
-        ${pattern.name} (${pattern.nameJapanese})
-      </option>`;
       })
-      .join("");
+      .filter(Boolean) as string[];
 
-    patternSelect.innerHTML = options;
+    // Show/hide pattern items based on filter
+    document.querySelectorAll(".pattern-item").forEach((item) => {
+      const patternName = (item as HTMLElement).dataset.pattern;
+      if (
+        filter === "all" ||
+        (patternName && filteredPatternNames.includes(patternName))
+      ) {
+        (item as HTMLElement).style.display = "flex";
+      } else {
+        (item as HTMLElement).style.display = "none";
+      }
+    });
   }
 
   private showColorPresets(): void {
@@ -551,11 +567,7 @@ export class KumikoApp {
       gridLineColor: this.state.gridLineColor,
     };
 
-    if (this.state.renderMode === "single") {
-      this.renderer.renderSingle(pattern, options);
-    } else {
-      this.renderer.renderTessellation(pattern, options);
-    }
+    this.renderer.renderTessellation(pattern, options);
   }
 
   private exportImage(format: "png" | "jpeg"): void {

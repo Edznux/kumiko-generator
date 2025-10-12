@@ -439,6 +439,53 @@
                 }
             }
 
+            /* Pattern Grid Styles */
+            .pattern-grid {
+                display: grid;
+                grid-template-columns: repeat(3, 1fr);
+                gap: 10px;
+                margin-top: 10px;
+            }
+
+            .pattern-item {
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                padding: 8px;
+                background: white;
+                border: 2px solid #dee2e6;
+                border-radius: 8px;
+                cursor: pointer;
+                transition: all 0.2s ease;
+            }
+
+            .pattern-item:hover {
+                border-color: #667eea;
+                transform: translateY(-2px);
+                box-shadow: 0 4px 12px rgba(102, 126, 234, 0.2);
+            }
+
+            .pattern-item.selected {
+                border-color: #667eea;
+                background: rgba(102, 126, 234, 0.1);
+            }
+
+            .pattern-preview {
+                border-radius: 4px;
+                background: white;
+                width: 60px;
+                height: 60px;
+            }
+
+            .pattern-name {
+                font-size: 10px;
+                font-weight: 500;
+                text-align: center;
+                margin-top: 4px;
+                color: #495057;
+                line-height: 1.2;
+            }
+
             /* Scrollbar styling */
             .controls-section::-webkit-scrollbar {
                 width: 6px;
