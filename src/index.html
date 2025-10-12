@@ -1,0 +1,478 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Kumiko Pattern Generator</title>
+        <style>
+            * {
+                margin: 0;
+                padding: 0;
+                box-sizing: border-box;
+            }
+
+            body {
+                font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+                background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                color: #333;
+                line-height: 1.6;
+            }
+
+            .container {
+                margin: 0;
+                padding: 0;
+                display: grid;
+                grid-template-columns: 1fr 350px;
+                gap: 0;
+                min-height: 100vh;
+            }
+
+            .canvas-section {
+                background: rgba(255, 255, 255, 0.95);
+                padding: 20px;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                min-height: 100vh;
+            }
+
+            #kumiko-canvas {
+                border: 3px solid #ddd;
+                border-radius: 10px;
+                box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+                background: white;
+                max-width: calc(100vw - 370px);
+                max-height: calc(100vh - 40px);
+                width: auto;
+                height: auto;
+            }
+
+            .controls-section {
+                background: rgba(255, 255, 255, 0.95);
+                padding: 20px;
+                box-shadow: -5px 0 15px rgba(0, 0, 0, 0.1);
+                max-height: 100vh;
+                overflow-y: auto;
+                border-left: 1px solid #dee2e6;
+            }
+
+            .controls-section h2 {
+                color: #333;
+                margin-bottom: 25px;
+                text-align: center;
+                font-size: 1.8rem;
+            }
+
+            .controls-grid {
+                display: flex;
+                flex-direction: column;
+                gap: 20px;
+            }
+
+            .control-group {
+                background: #f8f9fa;
+                padding: 20px;
+                border-radius: 10px;
+                border: 1px solid #e9ecef;
+            }
+
+            .control-group label {
+                display: block;
+                font-weight: 600;
+                color: #495057;
+                margin-bottom: 8px;
+            }
+
+            .control-input,
+            .control-slider {
+                width: 100%;
+                padding: 10px;
+                border: 2px solid #dee2e6;
+                border-radius: 6px;
+                font-size: 14px;
+                transition: border-color 0.2s ease;
+            }
+
+            .control-input:focus,
+            .control-slider:focus {
+                outline: none;
+                border-color: #667eea;
+                box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+            }
+
+            .control-slider {
+                height: 40px;
+                background: linear-gradient(to right, #667eea, #764ba2);
+                border-radius: 20px;
+                -webkit-appearance: none;
+            }
+
+            .control-slider::-webkit-slider-thumb {
+                -webkit-appearance: none;
+                appearance: none;
+                width: 20px;
+                height: 20px;
+                border-radius: 50%;
+                background: white;
+                cursor: pointer;
+                box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+            }
+
+            .radio-group {
+                display: flex;
+                gap: 15px;
+                flex-wrap: wrap;
+            }
+
+            .radio-label {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                padding: 8px 15px;
+                background: white;
+                border: 2px solid #dee2e6;
+                border-radius: 25px;
+                cursor: pointer;
+                transition: all 0.2s ease;
+                font-weight: 500;
+            }
+
+            .radio-label:has(input:checked) {
+                background: #667eea;
+                color: white;
+                border-color: #667eea;
+            }
+
+            .radio-label input[type="radio"] {
+                display: none;
+            }
+
+            .color-controls,
+            .color-row {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 10px;
+                align-items: center;
+            }
+
+            .color-input-group {
+                display: flex;
+                align-items: center;
+                gap: 5px;
+                background: white;
+                padding: 5px;
+                border-radius: 8px;
+                border: 2px solid #dee2e6;
+            }
+
+            .color-input {
+                width: 50px;
+                height: 40px;
+                border: none;
+                border-radius: 6px;
+                cursor: pointer;
+            }
+
+            .remove-color {
+                background: #e74c3c;
+                color: white;
+                border: none;
+                border-radius: 50%;
+                width: 25px;
+                height: 25px;
+                cursor: pointer;
+                font-weight: bold;
+            }
+
+            .btn-small,
+            .btn-primary,
+            .btn-secondary {
+                padding: 8px 16px;
+                border: none;
+                border-radius: 6px;
+                cursor: pointer;
+                font-weight: 500;
+                transition: all 0.2s ease;
+                text-decoration: none;
+                display: inline-block;
+            }
+
+            .btn-small {
+                background: #6c757d;
+                color: white;
+                font-size: 12px;
+            }
+
+            .btn-primary {
+                background: linear-gradient(45deg, #667eea, #764ba2);
+                color: white;
+                font-size: 14px;
+            }
+
+            .btn-secondary {
+                background: #6c757d;
+                color: white;
+                font-size: 14px;
+            }
+
+            .btn-small:hover,
+            .btn-primary:hover,
+            .btn-secondary:hover {
+                transform: translateY(-2px);
+                box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+            }
+
+            .filter-buttons {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 8px;
+            }
+
+            .filter-btn {
+                padding: 6px 12px;
+                background: white;
+                border: 2px solid #dee2e6;
+                border-radius: 20px;
+                cursor: pointer;
+                font-size: 12px;
+                font-weight: 500;
+                transition: all 0.2s ease;
+            }
+
+            .filter-btn.active,
+            .filter-btn:hover {
+                background: #667eea;
+                color: white;
+                border-color: #667eea;
+            }
+
+            .action-buttons {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 10px;
+            }
+
+            .pattern-info-content {
+                text-align: center;
+            }
+
+            .pattern-info-content h3 {
+                color: #333;
+                margin-bottom: 10px;
+                font-size: 1.3rem;
+            }
+
+            .pattern-info-content p {
+                color: #666;
+                margin-bottom: 15px;
+                font-style: italic;
+            }
+
+            .pattern-tags {
+                display: flex;
+                gap: 10px;
+                justify-content: center;
+                flex-wrap: wrap;
+            }
+
+            .tag {
+                padding: 4px 12px;
+                border-radius: 15px;
+                font-size: 11px;
+                font-weight: 600;
+                text-transform: uppercase;
+                letter-spacing: 0.5px;
+            }
+
+            .complexity-simple {
+                background: #d4edda;
+                color: #155724;
+            }
+            .complexity-medium {
+                background: #fff3cd;
+                color: #856404;
+            }
+            .complexity-complex {
+                background: #f8d7da;
+                color: #721c24;
+            }
+
+            .category-geometric {
+                background: #cce5ff;
+                color: #004085;
+            }
+            .category-nature {
+                background: #d1ecf1;
+                color: #0c5460;
+            }
+            .category-abstract {
+                background: #e2e3e5;
+                color: #383d41;
+            }
+
+            .modal {
+                position: fixed;
+                top: 0;
+                left: 0;
+                width: 100%;
+                height: 100%;
+                background: rgba(0, 0, 0, 0.7);
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                z-index: 1000;
+            }
+
+            .modal-content {
+                background: white;
+                padding: 30px;
+                border-radius: 15px;
+                max-width: 600px;
+                max-height: 80vh;
+                overflow-y: auto;
+                box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            }
+
+            .preset-grid {
+                display: grid;
+                grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+                gap: 15px;
+                margin: 20px 0;
+            }
+
+            .preset-btn {
+                padding: 15px;
+                background: #f8f9fa;
+                border: 2px solid #dee2e6;
+                border-radius: 10px;
+                cursor: pointer;
+                text-align: center;
+                transition: all 0.2s ease;
+            }
+
+            .preset-btn:hover {
+                border-color: #667eea;
+                transform: translateY(-2px);
+            }
+
+            .preset-colors {
+                display: flex;
+                gap: 4px;
+                justify-content: center;
+                margin-top: 8px;
+            }
+
+            .preset-color {
+                width: 20px;
+                height: 20px;
+                border-radius: 50%;
+                border: 2px solid white;
+                box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+            }
+
+            .modal-close {
+                width: 100%;
+                margin-top: 20px;
+                padding: 12px;
+                background: #6c757d;
+                color: white;
+                border: none;
+                border-radius: 8px;
+                cursor: pointer;
+                font-weight: 500;
+            }
+
+            @media (max-width: 1200px) {
+                .container {
+                    grid-template-columns: 1fr;
+                    gap: 0;
+                }
+
+                .controls-section {
+                    max-height: none;
+                    border-left: none;
+                    border-top: 1px solid #dee2e6;
+                    box-shadow: 0 -5px 15px rgba(0, 0, 0, 0.1);
+                }
+
+                #kumiko-canvas {
+                    max-width: calc(100vw - 40px);
+                    max-height: 50vh;
+                }
+            }
+
+            @media (max-width: 768px) {
+                .container {
+                    padding: 0;
+                }
+
+                .canvas-section,
+                .controls-section {
+                    padding: 15px;
+                }
+
+                .radio-group,
+                .action-buttons {
+                    flex-direction: column;
+                }
+
+                .filter-buttons {
+                    justify-content: center;
+                }
+            }
+
+            /* Loading animation */
+            .loading {
+                display: inline-block;
+                width: 20px;
+                height: 20px;
+                border: 3px solid rgba(102, 126, 234, 0.3);
+                border-radius: 50%;
+                border-top-color: #667eea;
+                animation: spin 1s ease-in-out infinite;
+            }
+
+            @keyframes spin {
+                to {
+                    transform: rotate(360deg);
+                }
+            }
+
+            /* Scrollbar styling */
+            .controls-section::-webkit-scrollbar {
+                width: 6px;
+            }
+
+            .controls-section::-webkit-scrollbar-track {
+                background: #f1f1f1;
+                border-radius: 3px;
+            }
+
+            .controls-section::-webkit-scrollbar-thumb {
+                background: #667eea;
+                border-radius: 3px;
+            }
+
+            .controls-section::-webkit-scrollbar-thumb:hover {
+                background: #5a67d8;
+            }
+        </style>
+    </head>
+    <body>
+        <div class="container">
+            <div class="canvas-section">
+                <canvas id="kumiko-canvas" width="1200" height="800"></canvas>
+            </div>
+
+            <div class="controls-section">
+                <h2>🎨 Controls</h2>
+                <div id="kumiko-controls">
+                    <!-- Controls will be generated by JavaScript -->
+                </div>
+            </div>
+        </div>
+
+        <script type="module" src="app.js"></script>
+    </body>
+</html>
