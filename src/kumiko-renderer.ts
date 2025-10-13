@@ -79,17 +79,17 @@ export class KumikoRenderer {
     let colWidth: number;
 
     if (orientation === "up") {
-      // Standard equilateral triangle tessellation
+      // Perfect rhombus tessellation - triangles meet at points to form diamonds
       effectiveWidth = this.canvas.width - 2 * padding;
       effectiveHeight = this.canvas.height - 2 * padding;
-      rowHeight = height * 0.75; // Overlap for tessellation
+      rowHeight = height * 0.866; // Proper tessellation height (sqrt(3)/2 * height)
       colWidth = width * 0.5; // Half width offset for alternating rows
     } else {
-      // Rotated 90 degrees
+      // Sideways orientation - proper tessellation spacing
       effectiveWidth = this.canvas.width - 2 * padding;
       effectiveHeight = this.canvas.height - 2 * padding;
-      rowHeight = width * 0.5;
-      colWidth = height * 0.75;
+      rowHeight = height * 0.5; // Same tessellation ratio as upward orientation
+      colWidth = width * 0.5; // Half width for alternating columns
     }
 
     const numRows = Math.ceil(effectiveHeight / rowHeight) + 2;
@@ -103,51 +103,57 @@ export class KumikoRenderer {
 
         if (orientation === "up") {
           centerX = padding + col * colWidth;
-          centerY = padding + row * rowHeight;
+          centerY = padding + row * rowHeight + height / 3;
 
-          // Offset every other row
+          // Offset every other row for proper tessellation
           if (row % 2 === 1) {
             centerX += colWidth;
           }
 
-          // Alternate triangle direction
+          // Alternate triangle direction to form rhombi
           pointsUp = (row + col) % 2 === 0;
 
           if (pointsUp) {
+            // Triangle pointing up - tip at top, base at bottom
             vertices = [
-              { x: centerX, y: centerY - (height * 2) / 3 },
-              { x: centerX - width / 2, y: centerY + (height * 1) / 3 },
-              { x: centerX + width / 2, y: centerY + (height * 1) / 3 },
+              { x: centerX, y: centerY - height / 3 }, // Top point
+              { x: centerX - width / 2, y: centerY + (height * 2) / 3 }, // Bottom left
+              { x: centerX + width / 2, y: centerY + (height * 2) / 3 }, // Bottom right
             ];
           } else {
+            // Triangle pointing down - tip at bottom, base at top
             vertices = [
-              { x: centerX, y: centerY + (height * 2) / 3 },
-              { x: centerX - width / 2, y: centerY - (height * 1) / 3 },
-              { x: centerX + width / 2, y: centerY - (height * 1) / 3 },
+              { x: centerX, y: centerY + (height * 2) / 3 }, // Bottom point
+              { x: centerX - width / 2, y: centerY - height / 3 }, // Top left
+              { x: centerX + width / 2, y: centerY - height / 3 }, // Top right
             ];
           }
         } else {
-          // Sideways orientation (rotate the entire grid 90 degrees)
-          centerY = padding + col * colWidth;
-          centerX = padding + row * rowHeight;
+          // Sideways orientation - rotate the coordinate system
+          centerX = padding + col * colWidth;
+          centerY = padding + row * rowHeight + height / 3;
 
+          // Offset every other row for proper tessellation
           if (row % 2 === 1) {
-            centerY += colWidth;
+            centerX += colWidth;
           }
 
+          // Alternate triangle direction to form rhombi
           pointsUp = (row + col) % 2 === 0;
 
           if (pointsUp) {
+            // Triangle pointing right - tip at right, base at left
             vertices = [
-              { x: centerX + (height * 2) / 3, y: centerY },
-              { x: centerX - (height * 1) / 3, y: centerY - width / 2 },
-              { x: centerX - (height * 1) / 3, y: centerY + width / 2 },
+              { x: centerX + (height * 2) / 3, y: centerY }, // Right point
+              { x: centerX - height / 3, y: centerY - width / 2 }, // Left top
+              { x: centerX - height / 3, y: centerY + width / 2 }, // Left bottom
             ];
           } else {
+            // Triangle pointing left - tip at left, base at right
             vertices = [
-              { x: centerX - (height * 2) / 3, y: centerY },
-              { x: centerX + (height * 1) / 3, y: centerY - width / 2 },
-              { x: centerX + (height * 1) / 3, y: centerY + width / 2 },
+              { x: centerX - (height * 2) / 3, y: centerY }, // Left point
+              { x: centerX + height / 3, y: centerY - width / 2 }, // Right top
+              { x: centerX + height / 3, y: centerY + width / 2 }, // Right bottom
             ];
           }
         }
@@ -209,7 +215,7 @@ export class KumikoRenderer {
 
   /**
    * Transform normalized coordinates (0-1) to triangle coordinates
-   * Uses barycentric coordinate mapping
+   * Preserves pattern geometry for perfect rhombus formation
    */
   private transformPointToTriangle(
     normalizedPoint: Point,
@@ -217,16 +223,15 @@ export class KumikoRenderer {
   ): Point {
     const [A, B, C] = triangleVertices;
 
-    // Map unit square to triangle using barycentric coordinates
+    // For rhombus formation, we need to map the pattern coordinates
+    // to the actual triangle space without clamping distortion
     const u = normalizedPoint.x;
     const v = normalizedPoint.y;
 
-    // Ensure the point stays within the triangle
-    const clampedV = Math.min(v, 1 - u);
-
+    // Use direct linear interpolation for clean geometry
     return {
-      x: A.x + u * (B.x - A.x) + clampedV * (C.x - A.x),
-      y: A.y + u * (B.y - A.y) + clampedV * (C.y - A.y),
+      x: A.x + u * (B.x - A.x) + v * (C.x - A.x),
+      y: A.y + u * (B.y - A.y) + v * (C.y - A.y),
     };
   }
 

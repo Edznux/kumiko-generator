@@ -140,7 +140,7 @@ export class KumikoApp {
       // Calculate zoom factor
       const zoomFactor = e.deltaY > 0 ? 0.9 : 1.1;
       const newZoom = Math.max(
-        0.1,
+        0.5,
         Math.min(5.0, this.state.zoom * zoomFactor),
       );
 
