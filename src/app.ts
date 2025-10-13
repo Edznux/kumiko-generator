@@ -19,6 +19,9 @@ interface AppState {
   strokeWidth: number;
   showGrid: boolean;
   gridLineColor: string;
+  zoom: number;
+  panX: number;
+  panY: number;
 }
 
 export class KumikoApp {
@@ -53,6 +56,9 @@ export class KumikoApp {
       strokeWidth: 2,
       showGrid: true,
       gridLineColor: "#cccccc",
+      zoom: 1.0,
+      panX: 0,
+      panY: 0,
     };
 
     this.init();
@@ -65,14 +71,13 @@ export class KumikoApp {
   }
 
   private setupCanvas(): void {
-    // Set initial canvas size
-    this.canvas.width = 1200;
-    this.canvas.height = 800;
-
     // Handle canvas resize
     window.addEventListener("resize", () => {
       this.updateCanvasSize();
     });
+
+    // Add zoom and pan event listeners
+    this.setupZoomAndPan();
 
     this.updateCanvasSize();
   }
@@ -80,52 +85,203 @@ export class KumikoApp {
   private updateCanvasSize(): void {
     const container = this.canvas.parentElement;
     if (container) {
-      const rect = container.getBoundingClientRect();
-      // For screens wider than 1200px, use most of the available space minus controls
-      const availableWidth =
-        window.innerWidth > 1200
-          ? window.innerWidth - 370 - 40
-          : rect.width - 40;
-      const availableHeight = window.innerHeight - 40;
+      let availableWidth: number;
+      let availableHeight: number;
 
-      // Calculate size maintaining aspect ratio
-      const maxWidth = Math.min(availableWidth, 1400);
-      const maxHeight = Math.min(availableHeight, 900);
-
-      // Use 4:3 aspect ratio, but allow flexibility
-      let width = maxWidth;
-      let height = width * 0.67; // Slightly wider aspect ratio
-
-      // If height exceeds available space, scale down
-      if (height > maxHeight) {
-        height = maxHeight;
-        width = height * 1.5;
+      if (window.innerWidth > 1200) {
+        // Desktop: side panel layout with bottom pattern panel
+        availableWidth = window.innerWidth - 350; // Controls panel width
+        availableHeight = window.innerHeight - 200; // Subtract bottom pattern panel height
+      } else {
+        // Mobile/tablet: stacked layout
+        availableWidth = window.innerWidth;
+        availableHeight =
+          window.innerWidth <= 768
+            ? window.innerHeight - 500 // Mobile: subtract pattern + controls height
+            : window.innerHeight - 480; // Tablet: subtract pattern + controls height
       }
 
-      this.canvas.width = Math.floor(width);
-      this.canvas.height = Math.floor(height);
+      // Get device pixel ratio for crisp rendering on high-DPI displays
+      const dpr = window.devicePixelRatio || 1;
+
+      // Set canvas resolution (actual drawing area) with device pixel ratio
+      this.canvas.width = Math.floor(availableWidth * dpr);
+      this.canvas.height = Math.floor(availableHeight * dpr);
+
+      // Set CSS display size
+      this.canvas.style.width = `${availableWidth}px`;
+      this.canvas.style.height = `${availableHeight}px`;
+
+      // Scale the canvas context to match device pixel ratio
+      const ctx = this.canvas.getContext("2d");
+      if (ctx) {
+        ctx.scale(dpr, dpr);
+      }
+
       this.render();
     }
   }
 
+  private setupZoomAndPan(): void {
+    let isDragging = false;
+    let lastMouseX = 0;
+    let lastMouseY = 0;
+
+    // Mouse wheel zoom
+    this.canvas.addEventListener("wheel", (e: WheelEvent) => {
+      e.preventDefault();
+
+      const rect = this.canvas.getBoundingClientRect();
+      const mouseX = e.clientX - rect.left;
+      const mouseY = e.clientY - rect.top;
+
+      // Calculate zoom factor
+      const zoomFactor = e.deltaY > 0 ? 0.9 : 1.1;
+      const newZoom = Math.max(
+        0.1,
+        Math.min(5.0, this.state.zoom * zoomFactor),
+      );
+
+      // Calculate pan offset to zoom towards mouse position
+      const zoomRatio = newZoom / this.state.zoom;
+      this.state.panX = mouseX - (mouseX - this.state.panX) * zoomRatio;
+      this.state.panY = mouseY - (mouseY - this.state.panY) * zoomRatio;
+      this.state.zoom = newZoom;
+
+      this.updateZoomDisplay();
+      this.render();
+    });
+
+    // Mouse drag pan
+    this.canvas.addEventListener("mousedown", (e: MouseEvent) => {
+      isDragging = true;
+      lastMouseX = e.clientX;
+      lastMouseY = e.clientY;
+      this.canvas.style.cursor = "grabbing";
+    });
+
+    this.canvas.addEventListener("mousemove", (e: MouseEvent) => {
+      if (isDragging) {
+        const deltaX = e.clientX - lastMouseX;
+        const deltaY = e.clientY - lastMouseY;
+
+        this.state.panX += deltaX;
+        this.state.panY += deltaY;
+
+        lastMouseX = e.clientX;
+        lastMouseY = e.clientY;
+
+        this.updateZoomDisplay();
+        this.render();
+      } else {
+        this.canvas.style.cursor = "grab";
+      }
+    });
+
+    this.canvas.addEventListener("mouseup", () => {
+      isDragging = false;
+      this.canvas.style.cursor = "grab";
+    });
+
+    this.canvas.addEventListener("mouseleave", () => {
+      isDragging = false;
+      this.canvas.style.cursor = "default";
+    });
+
+    // Touch events for mobile
+    let lastTouchDistance = 0;
+    let lastTouchX = 0;
+    let lastTouchY = 0;
+
+    this.canvas.addEventListener("touchstart", (e: TouchEvent) => {
+      e.preventDefault();
+
+      if (e.touches.length === 1) {
+        // Single touch - pan
+        isDragging = true;
+        lastMouseX = e.touches[0].clientX;
+        lastMouseY = e.touches[0].clientY;
+      } else if (e.touches.length === 2) {
+        // Two finger touch - zoom
+        isDragging = false;
+        const touch1 = e.touches[0];
+        const touch2 = e.touches[1];
+        lastTouchDistance = Math.sqrt(
+          Math.pow(touch2.clientX - touch1.clientX, 2) +
+            Math.pow(touch2.clientY - touch1.clientY, 2),
+        );
+        lastTouchX = (touch1.clientX + touch2.clientX) / 2;
+        lastTouchY = (touch1.clientY + touch2.clientY) / 2;
+      }
+    });
+
+    this.canvas.addEventListener("touchmove", (e: TouchEvent) => {
+      e.preventDefault();
+
+      if (e.touches.length === 1 && isDragging) {
+        // Single touch pan
+        const deltaX = e.touches[0].clientX - lastMouseX;
+        const deltaY = e.touches[0].clientY - lastMouseY;
+
+        this.state.panX += deltaX;
+        this.state.panY += deltaY;
+
+        lastMouseX = e.touches[0].clientX;
+        lastMouseY = e.touches[0].clientY;
+
+        this.updateZoomDisplay();
+        this.render();
+      } else if (e.touches.length === 2) {
+        // Two finger zoom
+        const touch1 = e.touches[0];
+        const touch2 = e.touches[1];
+        const currentDistance = Math.sqrt(
+          Math.pow(touch2.clientX - touch1.clientX, 2) +
+            Math.pow(touch2.clientY - touch1.clientY, 2),
+        );
+
+        if (lastTouchDistance > 0) {
+          const rect = this.canvas.getBoundingClientRect();
+          const centerX = (touch1.clientX + touch2.clientX) / 2 - rect.left;
+          const centerY = (touch1.clientY + touch2.clientY) / 2 - rect.top;
+
+          const zoomFactor = currentDistance / lastTouchDistance;
+          const newZoom = Math.max(
+            0.1,
+            Math.min(5.0, this.state.zoom * zoomFactor),
+          );
+
+          const zoomRatio = newZoom / this.state.zoom;
+          this.state.panX = centerX - (centerX - this.state.panX) * zoomRatio;
+          this.state.panY = centerY - (centerY - this.state.panY) * zoomRatio;
+          this.state.zoom = newZoom;
+
+          this.updateZoomDisplay();
+          this.render();
+        }
+
+        lastTouchDistance = currentDistance;
+      }
+    });
+
+    this.canvas.addEventListener("touchend", () => {
+      isDragging = false;
+      lastTouchDistance = 0;
+    });
+
+    // Set initial cursor
+    this.canvas.style.cursor = "grab";
+  }
+
   private createControls(): void {
+    // Create pattern selection in bottom panel
+    this.createPatternSelection();
+
+    // Create controls in side panel
     this.controls.innerHTML = "";
 
     const controlsHTML = `
       <div class="controls-grid">
-        <!-- Pattern Selection Grid -->
-        <div class="control-group">
-          <label>Select Pattern:</label>
-          <div class="pattern-grid" id="pattern-grid">
-            ${this.createPatternGrid()}
-          </div>
-        </div>
-
-        <!-- Pattern Info -->
-        <div class="control-group" id="pattern-info">
-          <div class="pattern-details"></div>
-        </div>
-
         <!-- Size Control -->
         <div class="control-group">
           <label for="size-slider">Triangle Size: <span id="size-value">${this.state.size}</span>px</label>
@@ -191,17 +347,17 @@ export class KumikoApp {
                  min="0.5" max="5" step="0.5" value="${this.state.strokeWidth}">
         </div>
 
-        <!-- Filter Controls -->
+        <!-- Zoom and Pan Controls -->
         <div class="control-group">
-          <label>Filter by:</label>
-          <div class="filter-buttons">
-            <button class="filter-btn active" data-filter="all">All</button>
-            <button class="filter-btn" data-filter="simple">Simple</button>
-            <button class="filter-btn" data-filter="medium">Medium</button>
-            <button class="filter-btn" data-filter="complex">Complex</button>
-            <button class="filter-btn" data-filter="geometric">Geometric</button>
-            <button class="filter-btn" data-filter="nature">Nature</button>
-            <button class="filter-btn" data-filter="abstract">Abstract</button>
+          <label>View Controls:</label>
+          <div class="action-buttons">
+            <button id="reset-view" class="btn-secondary">🔄 Reset View</button>
+            <button id="fit-to-screen" class="btn-secondary">📏 Fit to Screen</button>
+          </div>
+          <div class="view-info">
+            <div>Zoom: <span id="zoom-value">${Math.round(this.state.zoom * 100)}%</span></div>
+            <div>🖱️ Scroll wheel: Zoom</div>
+            <div>🖱️ Click & drag: Pan</div>
           </div>
         </div>
 
@@ -217,8 +373,33 @@ export class KumikoApp {
     `;
 
     this.controls.innerHTML = controlsHTML;
-    this.renderPatternPreviews();
     this.attachEventListeners();
+    this.updatePatternInfo();
+  }
+
+  private createPatternSelection(): void {
+    // Create pattern selection in the bottom panel
+    const patternFilters = document.getElementById("pattern-filters");
+    const patternGrid = document.getElementById("pattern-grid");
+
+    if (patternFilters) {
+      patternFilters.innerHTML = `
+        <button class="filter-btn active" data-filter="all">All</button>
+        <button class="filter-btn" data-filter="simple">Simple</button>
+        <button class="filter-btn" data-filter="medium">Medium</button>
+        <button class="filter-btn" data-filter="complex">Complex</button>
+        <button class="filter-btn" data-filter="geometric">Geometric</button>
+        <button class="filter-btn" data-filter="nature">Nature</button>
+        <button class="filter-btn" data-filter="abstract">Abstract</button>
+      `;
+    }
+
+    if (patternGrid) {
+      patternGrid.innerHTML = this.createPatternGrid();
+      this.renderPatternPreviews();
+    }
+
+    this.attachPatternEventListeners();
     this.updatePatternInfo();
   }
 
@@ -257,6 +438,9 @@ export class KumikoApp {
             strokeWidth: 1,
             gridLineColor: "#ddd",
             showGrid: false,
+            zoom: 1.0,
+            panX: 0,
+            panY: 0,
           };
           previewRenderer.renderSingle(pattern, previewOptions);
         }
@@ -278,25 +462,6 @@ export class KumikoApp {
   }
 
   private attachEventListeners(): void {
-    // Pattern selection from grid
-    document.querySelectorAll(".pattern-item").forEach((item) => {
-      item.addEventListener("click", (e) => {
-        const patternName = (e.currentTarget as HTMLElement).dataset.pattern;
-        if (patternName) {
-          // Remove selected class from all items
-          document.querySelectorAll(".pattern-item").forEach((i) => {
-            i.classList.remove("selected");
-          });
-          // Add selected class to clicked item
-          (e.currentTarget as HTMLElement).classList.add("selected");
-
-          this.state.selectedPattern = patternName;
-          this.updatePatternInfo();
-          this.render();
-        }
-      });
-    });
-
     // Size control
     const sizeSlider = document.getElementById(
       "size-slider",
@@ -358,6 +523,44 @@ export class KumikoApp {
       this.render();
     });
 
+    // Action buttons
+    const randomize = document.getElementById("randomize");
+    randomize?.addEventListener("click", () => this.randomize());
+
+    const exportPng = document.getElementById("export-png");
+    exportPng?.addEventListener("click", () => this.exportImage("png"));
+
+    const exportSvg = document.getElementById("export-svg");
+    exportSvg?.addEventListener("click", () => this.exportSVG());
+
+    // Zoom and pan controls
+    const resetView = document.getElementById("reset-view");
+    resetView?.addEventListener("click", () => this.resetView());
+
+    const fitToScreen = document.getElementById("fit-to-screen");
+    fitToScreen?.addEventListener("click", () => this.fitToScreen());
+  }
+
+  private attachPatternEventListeners(): void {
+    // Pattern selection from grid
+    document.querySelectorAll(".pattern-item").forEach((item) => {
+      item.addEventListener("click", (e) => {
+        const patternName = (e.currentTarget as HTMLElement).dataset.pattern;
+        if (patternName) {
+          // Remove selected class from all items
+          document.querySelectorAll(".pattern-item").forEach((i) => {
+            i.classList.remove("selected");
+          });
+          // Add selected class to clicked item
+          (e.currentTarget as HTMLElement).classList.add("selected");
+
+          this.state.selectedPattern = patternName;
+          this.updatePatternInfo();
+          this.render();
+        }
+      });
+    });
+
     // Filter buttons
     document.querySelectorAll(".filter-btn").forEach((btn) => {
       btn.addEventListener("click", (e) => {
@@ -368,16 +571,6 @@ export class KumikoApp {
         this.filterPatterns((e.target as HTMLElement).dataset.filter || "all");
       });
     });
-
-    // Action buttons
-    const randomize = document.getElementById("randomize");
-    randomize?.addEventListener("click", () => this.randomize());
-
-    const exportPng = document.getElementById("export-png");
-    exportPng?.addEventListener("click", () => this.exportImage("png"));
-
-    const exportSvg = document.getElementById("export-svg");
-    exportSvg?.addEventListener("click", () => this.exportSVG());
   }
 
   private attachColorEventListeners(): void {
@@ -419,16 +612,14 @@ export class KumikoApp {
   private updatePatternInfo(): void {
     const pattern = getPatternByName(this.state.selectedPattern);
     if (pattern) {
-      const infoElement = document.querySelector(".pattern-details");
+      const infoElement = document.getElementById("pattern-info-display");
       if (infoElement) {
         infoElement.innerHTML = `
-          <div class="pattern-info-content">
-            <h3>${pattern.name} (${pattern.nameJapanese})</h3>
-            <p>${pattern.description}</p>
-            <div class="pattern-tags">
-              <span class="tag complexity-${pattern.complexity}">${pattern.complexity}</span>
-              <span class="tag category-${pattern.category}">${pattern.category}</span>
-            </div>
+          <h4>${pattern.name} (${pattern.nameJapanese})</h4>
+          <p>${pattern.description}</p>
+          <div class="pattern-tags">
+            <span class="tag complexity-${pattern.complexity}">${pattern.complexity}</span>
+            <span class="tag category-${pattern.category}">${pattern.category}</span>
           </div>
         `;
       }
@@ -565,6 +756,9 @@ export class KumikoApp {
       strokeWidth: this.state.strokeWidth,
       showGrid: this.state.showGrid,
       gridLineColor: this.state.gridLineColor,
+      zoom: this.state.zoom,
+      panX: this.state.panX,
+      panY: this.state.panY,
     };
 
     this.renderer.renderTessellation(pattern, options);
@@ -584,11 +778,44 @@ export class KumikoApp {
     alert("SVG export coming soon!");
   }
 
-  // Public API
+  private resetView(): void {
+    this.state.zoom = 1.0;
+    this.state.panX = 0;
+    this.state.panY = 0;
+    this.updateZoomDisplay();
+    this.render();
+  }
+
+  private fitToScreen(): void {
+    // Reset to default zoom and center the view
+    this.state.zoom = 1.0;
+    this.state.panX = 0;
+    this.state.panY = 0;
+    this.updateZoomDisplay();
+    this.render();
+  }
+
+  private updateZoomDisplay(): void {
+    const zoomValue = document.getElementById("zoom-value");
+    if (zoomValue) {
+      zoomValue.textContent = `${Math.round(this.state.zoom * 100)}%`;
+    }
+  }
+
   public setPattern(patternName: string): void {
     if (KUMIKO_PATTERNS[patternName]) {
       this.state.selectedPattern = patternName;
-      this.createControls();
+      this.updatePatternInfo();
+      // Update selected pattern in grid
+      document.querySelectorAll(".pattern-item").forEach((i) => {
+        i.classList.remove("selected");
+      });
+      const selectedItem = document.querySelector(
+        `[data-pattern="${patternName}"]`,
+      );
+      if (selectedItem) {
+        selectedItem.classList.add("selected");
+      }
       this.render();
     }
   }

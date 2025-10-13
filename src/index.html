@@ -16,6 +16,7 @@
                 background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
                 color: #333;
                 line-height: 1.6;
+                overflow: hidden;
             }
 
             .container {
@@ -23,36 +24,63 @@
                 padding: 0;
                 display: grid;
                 grid-template-columns: 1fr 350px;
+                grid-template-rows: 1fr 200px;
+                grid-template-areas:
+                    "canvas controls"
+                    "patterns controls";
                 gap: 0;
-                min-height: 100vh;
+                height: 100vh;
             }
 
             .canvas-section {
+                grid-area: canvas;
                 background: rgba(255, 255, 255, 0.95);
-                padding: 20px;
+                padding: 0;
                 display: flex;
                 flex-direction: column;
-                align-items: center;
-                justify-content: center;
-                min-height: 100vh;
+                align-items: stretch;
+                justify-content: stretch;
+                overflow: hidden;
             }
 
             #kumiko-canvas {
-                border: 3px solid #ddd;
-                border-radius: 10px;
-                box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+                border: none;
+                border-radius: 0;
+                box-shadow: none;
                 background: white;
-                max-width: calc(100vw - 370px);
-                max-height: calc(100vh - 40px);
-                width: auto;
-                height: auto;
+                width: 100%;
+                height: 100%;
+                cursor: grab;
+                user-select: none;
+                touch-action: none;
+                display: block;
+            }
+
+            #kumiko-canvas:active {
+                cursor: grabbing;
+            }
+
+            .pattern-selection-section {
+                grid-area: patterns;
+                background: rgba(255, 255, 255, 0.95);
+                padding: 15px;
+                border-top: 1px solid #dee2e6;
+                overflow-y: auto;
+                box-shadow: 0 -5px 15px rgba(0, 0, 0, 0.1);
+            }
+
+            .pattern-selection-section h3 {
+                color: #333;
+                margin-bottom: 15px;
+                text-align: center;
+                font-size: 1.2rem;
             }
 
             .controls-section {
+                grid-area: controls;
                 background: rgba(255, 255, 255, 0.95);
                 padding: 20px;
                 box-shadow: -5px 0 15px rgba(0, 0, 0, 0.1);
-                max-height: 100vh;
                 overflow-y: auto;
                 border-left: 1px solid #dee2e6;
             }
@@ -227,6 +255,7 @@
                 display: flex;
                 flex-wrap: wrap;
                 gap: 8px;
+                margin-bottom: 15px;
             }
 
             .filter-btn {
@@ -383,66 +412,10 @@
                 font-weight: 500;
             }
 
-            @media (max-width: 1200px) {
-                .container {
-                    grid-template-columns: 1fr;
-                    gap: 0;
-                }
-
-                .controls-section {
-                    max-height: none;
-                    border-left: none;
-                    border-top: 1px solid #dee2e6;
-                    box-shadow: 0 -5px 15px rgba(0, 0, 0, 0.1);
-                }
-
-                #kumiko-canvas {
-                    max-width: calc(100vw - 40px);
-                    max-height: 50vh;
-                }
-            }
-
-            @media (max-width: 768px) {
-                .container {
-                    padding: 0;
-                }
-
-                .canvas-section,
-                .controls-section {
-                    padding: 15px;
-                }
-
-                .radio-group,
-                .action-buttons {
-                    flex-direction: column;
-                }
-
-                .filter-buttons {
-                    justify-content: center;
-                }
-            }
-
-            /* Loading animation */
-            .loading {
-                display: inline-block;
-                width: 20px;
-                height: 20px;
-                border: 3px solid rgba(102, 126, 234, 0.3);
-                border-radius: 50%;
-                border-top-color: #667eea;
-                animation: spin 1s ease-in-out infinite;
-            }
-
-            @keyframes spin {
-                to {
-                    transform: rotate(360deg);
-                }
-            }
-
-            /* Pattern Grid Styles */
+            /* Pattern Grid Styles - Updated for bottom panel */
             .pattern-grid {
                 display: grid;
-                grid-template-columns: repeat(3, 1fr);
+                grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
                 gap: 10px;
                 margin-top: 10px;
             }
@@ -473,12 +446,12 @@
             .pattern-preview {
                 border-radius: 4px;
                 background: white;
-                width: 60px;
-                height: 60px;
+                width: 50px;
+                height: 50px;
             }
 
             .pattern-name {
-                font-size: 10px;
+                font-size: 9px;
                 font-weight: 500;
                 text-align: center;
                 margin-top: 4px;
@@ -486,34 +459,180 @@
                 line-height: 1.2;
             }
 
-            /* Scrollbar styling */
-            .controls-section::-webkit-scrollbar {
-                width: 6px;
+            /* Pattern info moved to bottom panel */
+            .pattern-info-bottom {
+                margin-bottom: 15px;
+                padding: 10px;
+                background: #f8f9fa;
+                border-radius: 8px;
+                border: 1px solid #dee2e6;
             }
 
-            .controls-section::-webkit-scrollbar-track {
+            .pattern-info-bottom h4 {
+                color: #333;
+                margin-bottom: 5px;
+                font-size: 1rem;
+            }
+
+            .pattern-info-bottom p {
+                color: #666;
+                font-size: 12px;
+                margin-bottom: 8px;
+                font-style: italic;
+            }
+
+            .pattern-info-bottom .pattern-tags {
+                justify-content: flex-start;
+            }
+
+            /* Responsive Design */
+            @media (max-width: 1200px) {
+                .container {
+                    grid-template-columns: 1fr;
+                    grid-template-rows: 1fr 180px 300px;
+                    grid-template-areas:
+                        "canvas"
+                        "patterns"
+                        "controls";
+                }
+
+                .controls-section {
+                    border-left: none;
+                    border-top: 1px solid #dee2e6;
+                    box-shadow: 0 -5px 15px rgba(0, 0, 0, 0.1);
+                    padding: 15px;
+                }
+
+                .pattern-selection-section {
+                    border-top: 1px solid #dee2e6;
+                    border-bottom: 1px solid #dee2e6;
+                }
+
+                .pattern-grid {
+                    grid-template-columns: repeat(auto-fit, minmax(80px, 1fr));
+                }
+            }
+
+            @media (max-width: 768px) {
+                .container {
+                    grid-template-rows: 1fr 150px 350px;
+                }
+
+                .pattern-selection-section {
+                    padding: 10px;
+                }
+
+                .controls-section {
+                    padding: 10px;
+                }
+
+                .pattern-grid {
+                    grid-template-columns: repeat(auto-fit, minmax(70px, 1fr));
+                    gap: 8px;
+                }
+
+                .pattern-preview {
+                    width: 40px;
+                    height: 40px;
+                }
+
+                .pattern-name {
+                    font-size: 8px;
+                }
+
+                .radio-group,
+                .action-buttons {
+                    flex-direction: column;
+                }
+
+                .filter-buttons {
+                    justify-content: center;
+                }
+            }
+
+            /* Loading animation */
+            .loading {
+                display: inline-block;
+                width: 20px;
+                height: 20px;
+                border: 3px solid rgba(102, 126, 234, 0.3);
+                border-radius: 50%;
+                border-top-color: #667eea;
+                animation: spin 1s ease-in-out infinite;
+            }
+
+            @keyframes spin {
+                to {
+                    transform: rotate(360deg);
+                }
+            }
+
+            /* Scrollbar styling */
+            .controls-section::-webkit-scrollbar,
+            .pattern-selection-section::-webkit-scrollbar {
+                width: 6px;
+                height: 6px;
+            }
+
+            .controls-section::-webkit-scrollbar-track,
+            .pattern-selection-section::-webkit-scrollbar-track {
                 background: #f1f1f1;
                 border-radius: 3px;
             }
 
-            .controls-section::-webkit-scrollbar-thumb {
+            .controls-section::-webkit-scrollbar-thumb,
+            .pattern-selection-section::-webkit-scrollbar-thumb {
                 background: #667eea;
                 border-radius: 3px;
             }
 
-            .controls-section::-webkit-scrollbar-thumb:hover {
+            .controls-section::-webkit-scrollbar-thumb:hover,
+            .pattern-selection-section::-webkit-scrollbar-thumb:hover {
                 background: #5a67d8;
+            }
+
+            /* Zoom display styles */
+            #zoom-value {
+                font-weight: bold;
+                color: #667eea;
+            }
+
+            .view-info {
+                font-size: 12px;
+                color: #666;
+                background: #f8f9fa;
+                padding: 8px;
+                border-radius: 6px;
+                margin-top: 8px;
+                line-height: 1.4;
+            }
+
+            .view-info div {
+                margin-bottom: 2px;
+            }
+
+            .view-info div:last-child {
+                margin-bottom: 0;
             }
         </style>
     </head>
     <body>
         <div class="container">
             <div class="canvas-section">
-                <canvas id="kumiko-canvas" width="1200" height="800"></canvas>
+                <canvas id="kumiko-canvas"></canvas>
+            </div>
+
+            <div class="pattern-selection-section">
+                <div class="filter-buttons" id="pattern-filters">
+                    <!-- Filter buttons will be generated by JavaScript -->
+                </div>
+                <div class="pattern-grid" id="pattern-grid">
+                    <!-- Pattern grid will be generated by JavaScript -->
+                </div>
             </div>
 
             <div class="controls-section">
-                <h2>🎨 Controls</h2>
+                <h2>⚙️ Controls</h2>
                 <div id="kumiko-controls">
                     <!-- Controls will be generated by JavaScript -->
                 </div>

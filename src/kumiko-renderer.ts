@@ -11,6 +11,9 @@ export interface RenderOptions {
   strokeWidth: number;
   gridLineColor: string;
   showGrid: boolean;
+  zoom: number;
+  panX: number;
+  panY: number;
 }
 
 export interface TriangleCell {
@@ -32,6 +35,22 @@ export class KumikoRenderer {
       throw new Error("Could not get 2D context from canvas");
     }
     this.ctx = ctx;
+  }
+
+  /**
+   * Apply zoom and pan transformations
+   */
+  private applyTransform(options: RenderOptions): void {
+    this.ctx.save();
+    this.ctx.translate(options.panX, options.panY);
+    this.ctx.scale(options.zoom, options.zoom);
+  }
+
+  /**
+   * Reset transformations
+   */
+  private resetTransform(): void {
+    this.ctx.restore();
   }
 
   /**
@@ -394,6 +413,9 @@ export class KumikoRenderer {
       this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
     }
 
+    // Apply zoom and pan transformations
+    this.applyTransform(options);
+
     // Create triangular grid
     const triangleCells = this.createTriangularGrid(
       options.size,
@@ -415,6 +437,9 @@ export class KumikoRenderer {
         );
       });
     }
+
+    // Reset transformations
+    this.resetTransform();
   }
 
   /**
@@ -429,6 +454,9 @@ export class KumikoRenderer {
       this.ctx.fillStyle = options.backgroundColor;
       this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
     }
+
+    // Apply zoom and pan transformations
+    this.applyTransform(options);
 
     const centerX = this.canvas.width / 2;
     const centerY = this.canvas.height / 2;
@@ -467,6 +495,9 @@ export class KumikoRenderer {
       options.colors[0] || "#000000",
       options.strokeWidth,
     );
+
+    // Reset transformations
+    this.resetTransform();
   }
 
   /**
