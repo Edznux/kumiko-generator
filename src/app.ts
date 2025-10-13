@@ -12,6 +12,7 @@ import {
 
 interface AppState {
   selectedPattern: string;
+  trianglePatterns: Map<string, string>; // Maps triangle ID to pattern name
   size: number;
   colors: string[];
   triangleOrientation: "up" | "sideways";
@@ -49,6 +50,7 @@ export class KumikoApp {
     // Initialize state
     this.state = {
       selectedPattern: "SHIPPO",
+      trianglePatterns: new Map<string, string>(),
       size: 60,
       colors: ["#2c3e50", "#e74c3c", "#3498db"],
       triangleOrientation: "up",
@@ -361,6 +363,21 @@ export class KumikoApp {
           </div>
         </div>
 
+        <!-- Pattern Management -->
+        <div class="control-group">
+          <label>Pattern Management:</label>
+          <div class="action-buttons">
+            <button id="fill-all" class="btn-primary">🎨 Fill All</button>
+            <button id="clear-all" class="btn-secondary">🗑️ Clear All</button>
+          </div>
+          <div style="font-size: 11px; color: #6c757d; margin-top: 8px;">
+            <strong>Keyboard Shortcuts:</strong><br>
+            F - Fill All | C - Clear All | R - Randomize<br>
+            G - Toggle Grid | ESC - Reset View<br>
+            <strong>Mouse:</strong> Left-click - Place | Right-click - Remove
+          </div>
+        </div>
+
         <!-- Action Buttons -->
         <div class="control-group">
           <div class="action-buttons">
@@ -523,6 +540,13 @@ export class KumikoApp {
       this.render();
     });
 
+    // Pattern management buttons
+    const fillAll = document.getElementById("fill-all");
+    fillAll?.addEventListener("click", () => this.fillAllTriangles());
+
+    const clearAll = document.getElementById("clear-all");
+    clearAll?.addEventListener("click", () => this.clearAllTriangles());
+
     // Action buttons
     const randomize = document.getElementById("randomize");
     randomize?.addEventListener("click", () => this.randomize());
@@ -539,6 +563,22 @@ export class KumikoApp {
 
     const fitToScreen = document.getElementById("fit-to-screen");
     fitToScreen?.addEventListener("click", () => this.fitToScreen());
+
+    // Canvas click handling for pattern placement
+    this.canvas.addEventListener("click", (e) => {
+      this.handleCanvasClick(e);
+    });
+
+    // Canvas right-click handling for pattern removal
+    this.canvas.addEventListener("contextmenu", (e) => {
+      e.preventDefault();
+      this.handleCanvasRightClick(e);
+    });
+
+    // Keyboard shortcuts
+    document.addEventListener("keydown", (e) => {
+      this.handleKeyboardShortcuts(e);
+    });
   }
 
   private attachPatternEventListeners(): void {
@@ -556,7 +596,7 @@ export class KumikoApp {
 
           this.state.selectedPattern = patternName;
           this.updatePatternInfo();
-          this.render();
+          // Don't render automatically - user will click on triangles to place pattern
         }
       });
     });
@@ -612,16 +652,24 @@ export class KumikoApp {
   private updatePatternInfo(): void {
     const pattern = getPatternByName(this.state.selectedPattern);
     if (pattern) {
+      // Update bottom panel pattern info
       const infoElement = document.getElementById("pattern-info-display");
       if (infoElement) {
         infoElement.innerHTML = `
-          <h4>${pattern.name} (${pattern.nameJapanese})</h4>
+          <h4>Selected: ${pattern.name} (${pattern.nameJapanese})</h4>
           <p>${pattern.description}</p>
+          <p><strong>💡 Click on triangles in the grid to place this pattern</strong></p>
           <div class="pattern-tags">
             <span class="tag complexity-${pattern.complexity}">${pattern.complexity}</span>
             <span class="tag category-${pattern.category}">${pattern.category}</span>
           </div>
         `;
+      }
+
+      // Update status bar
+      const statusElement = document.getElementById("selected-pattern-name");
+      if (statusElement) {
+        statusElement.textContent = `${pattern.name} (${pattern.nameJapanese})`;
       }
     }
   }
@@ -745,9 +793,6 @@ export class KumikoApp {
   }
 
   private render(): void {
-    const pattern = getPatternByName(this.state.selectedPattern);
-    if (!pattern) return;
-
     const options: RenderOptions = {
       size: this.state.size,
       colors: this.state.colors,
@@ -761,7 +806,10 @@ export class KumikoApp {
       panY: this.state.panY,
     };
 
-    this.renderer.renderTessellation(pattern, options);
+    this.renderer.renderTessellationWithIndividualPatterns(
+      this.state.trianglePatterns,
+      options,
+    );
   }
 
   private exportImage(format: "png" | "jpeg"): void {
@@ -802,6 +850,151 @@ export class KumikoApp {
     }
   }
 
+  private handleCanvasClick(event: MouseEvent): void {
+    const rect = this.canvas.getBoundingClientRect();
+    const x = event.clientX - rect.left;
+    const y = event.clientY - rect.top;
+
+    // Convert screen coordinates to canvas coordinates accounting for zoom and pan
+    const canvasX = (x - this.state.panX) / this.state.zoom;
+    const canvasY = (y - this.state.panY) / this.state.zoom;
+
+    // Find which triangle was clicked
+    const triangleId = this.renderer.getTriangleAt(canvasX, canvasY);
+
+    if (triangleId && this.state.selectedPattern) {
+      // Set the pattern for this specific triangle
+      this.state.trianglePatterns.set(triangleId, this.state.selectedPattern);
+      this.render();
+    }
+  }
+
+  private handleCanvasRightClick(event: MouseEvent): void {
+    const rect = this.canvas.getBoundingClientRect();
+    const x = event.clientX - rect.left;
+    const y = event.clientY - rect.top;
+
+    // Convert screen coordinates to canvas coordinates accounting for zoom and pan
+    const canvasX = (x - this.state.panX) / this.state.zoom;
+    const canvasY = (y - this.state.panY) / this.state.zoom;
+
+    // Find which triangle was clicked
+    const triangleId = this.renderer.getTriangleAt(canvasX, canvasY);
+
+    if (triangleId) {
+      // Remove the pattern from this specific triangle
+      this.state.trianglePatterns.delete(triangleId);
+      this.render();
+    }
+  }
+
+  private fillAllTriangles(): void {
+    if (!this.state.selectedPattern) return;
+
+    // Generate triangle grid to get all triangle IDs
+    const triangleCells = this.createTriangularGrid();
+
+    // Fill all triangles with selected pattern
+    triangleCells.forEach((cell) => {
+      const triangleId = this.getTriangleId(cell);
+      this.state.trianglePatterns.set(triangleId, this.state.selectedPattern);
+    });
+
+    this.render();
+  }
+
+  private clearAllTriangles(): void {
+    this.state.trianglePatterns.clear();
+    this.render();
+  }
+
+  private createTriangularGrid(): any[] {
+    // Helper method to create triangles for pattern management
+    // This mirrors the renderer's createTriangularGrid logic
+    const cells: any[] = [];
+    const padding = 20;
+    const triangleSize = this.state.size;
+    const height = (triangleSize * Math.sqrt(3)) / 2;
+    const width = triangleSize;
+
+    let effectiveWidth: number;
+    let effectiveHeight: number;
+    let rowHeight: number;
+    let colWidth: number;
+
+    if (this.state.triangleOrientation === "up") {
+      effectiveWidth = this.canvas.width - 2 * padding;
+      effectiveHeight = this.canvas.height - 2 * padding;
+      rowHeight = height * 0.75;
+      colWidth = width * 0.5;
+    } else {
+      effectiveWidth = this.canvas.width - 2 * padding;
+      effectiveHeight = this.canvas.height - 2 * padding;
+      rowHeight = width * 0.5;
+      colWidth = height * 0.75;
+    }
+
+    const numRows = Math.ceil(effectiveHeight / rowHeight) + 2;
+    const numCols = Math.ceil(effectiveWidth / colWidth) + 4;
+
+    for (let row = 0; row < numRows; row++) {
+      for (let col = 0; col < numCols; col++) {
+        const pointsUp = (row + col) % 2 === 0;
+        cells.push({ row, col, pointsUp });
+      }
+    }
+
+    return cells;
+  }
+
+  private getTriangleId(cell: {
+    row: number;
+    col: number;
+    pointsUp: boolean;
+  }): string {
+    return `${cell.row}-${cell.col}-${cell.pointsUp}`;
+  }
+
+  private handleKeyboardShortcuts(event: KeyboardEvent): void {
+    // Don't trigger shortcuts if user is typing in an input
+    if (
+      event.target instanceof HTMLInputElement ||
+      event.target instanceof HTMLTextAreaElement
+    ) {
+      return;
+    }
+
+    switch (event.key.toLowerCase()) {
+      case "f":
+        event.preventDefault();
+        this.fillAllTriangles();
+        break;
+      case "c":
+        event.preventDefault();
+        this.clearAllTriangles();
+        break;
+      case "r":
+        event.preventDefault();
+        this.randomize();
+        break;
+      case "g":
+        event.preventDefault();
+        this.state.showGrid = !this.state.showGrid;
+        const showGridCheckbox = document.getElementById(
+          "show-grid",
+        ) as HTMLInputElement;
+        if (showGridCheckbox) {
+          showGridCheckbox.checked = this.state.showGrid;
+        }
+        this.render();
+        break;
+      case "escape":
+        event.preventDefault();
+        this.resetView();
+        break;
+    }
+  }
+
   public setPattern(patternName: string): void {
     if (KUMIKO_PATTERNS[patternName]) {
       this.state.selectedPattern = patternName;
@@ -816,7 +1009,7 @@ export class KumikoApp {
       if (selectedItem) {
         selectedItem.classList.add("selected");
       }
-      this.render();
+      // Don't render automatically - user will click on triangles to place pattern
     }
   }
 

@@ -50,14 +50,45 @@
                 background: white;
                 width: 100%;
                 height: 100%;
-                cursor: grab;
+                cursor: crosshair;
                 user-select: none;
                 touch-action: none;
                 display: block;
             }
 
             #kumiko-canvas:active {
-                cursor: grabbing;
+                cursor: pointer;
+            }
+
+            .canvas-status {
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                padding: 8px 12px;
+                background: #f8f9fa;
+                border-bottom: 1px solid #dee2e6;
+                font-size: 12px;
+                color: #495057;
+                min-height: 30px;
+            }
+
+            .status-label {
+                font-weight: 500;
+                margin-right: 8px;
+            }
+
+            .pattern-name-display {
+                font-weight: bold;
+                color: #2c3e50;
+                background: #e3f2fd;
+                padding: 2px 8px;
+                border-radius: 12px;
+                font-size: 11px;
+            }
+
+            .instruction-text {
+                font-style: italic;
+                color: #6c757d;
             }
 
             .pattern-selection-section {
@@ -619,6 +650,21 @@
     <body>
         <div class="container">
             <div class="canvas-section">
+                <div class="canvas-status">
+                    <div class="status-left">
+                        <span class="status-label">Selected Pattern:</span>
+                        <span
+                            id="selected-pattern-name"
+                            class="pattern-name-display"
+                            >SHIPPO</span
+                        >
+                    </div>
+                    <div class="status-right">
+                        <span class="instruction-text"
+                            >💡 Click triangles to place pattern</span
+                        >
+                    </div>
+                </div>
                 <canvas id="kumiko-canvas"></canvas>
             </div>
 

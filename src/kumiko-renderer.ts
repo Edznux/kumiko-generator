@@ -1,7 +1,12 @@
 // Kumiko Pattern Renderer
 // Handles drawing patterns on canvas with triangular tessellation
 
-import { KumikoPattern, Line, Point } from "./kumiko-patterns.js";
+import {
+  KumikoPattern,
+  Line,
+  Point,
+  getPatternByName,
+} from "./kumiko-patterns.js";
 
 export interface RenderOptions {
   size: number;
@@ -27,6 +32,7 @@ export interface TriangleCell {
 export class KumikoRenderer {
   private canvas: HTMLCanvasElement;
   private ctx: CanvasRenderingContext2D;
+  private triangleCells: TriangleCell[] = [];
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -422,6 +428,9 @@ export class KumikoRenderer {
       options.triangleOrientation,
     );
 
+    // Store triangles for click detection
+    this.triangleCells = triangleCells;
+
     // Render pattern in each triangle
     triangleCells.forEach((cell) => {
       this.renderPatternInCell(pattern, cell, options);
@@ -440,6 +449,92 @@ export class KumikoRenderer {
 
     // Reset transformations
     this.resetTransform();
+  }
+
+  /**
+   * Render tessellation with individual patterns per triangle
+   */
+  public renderTessellationWithIndividualPatterns(
+    trianglePatterns: Map<string, string>,
+    options: RenderOptions,
+  ): void {
+    // Clear canvas
+    this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+
+    // Set canvas background
+    if (options.backgroundColor && options.backgroundColor !== "transparent") {
+      this.ctx.fillStyle = options.backgroundColor;
+      this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+    }
+
+    // Apply zoom and pan transformations
+    this.applyTransform(options);
+
+    // Create triangular grid
+    const triangleCells = this.createTriangularGrid(
+      options.size,
+      options.triangleOrientation,
+    );
+
+    // Store triangles for click detection
+    this.triangleCells = triangleCells;
+
+    // Render pattern in each triangle
+    triangleCells.forEach((cell) => {
+      const triangleId = this.getTriangleId(cell);
+      const patternName = trianglePatterns.get(triangleId);
+
+      if (patternName) {
+        const pattern = getPatternByName(patternName);
+        if (pattern) {
+          this.renderPatternInCell(pattern, cell, options);
+        }
+      } else {
+        // Render background only for triangles without patterns
+        if (
+          options.backgroundColor &&
+          options.backgroundColor !== "transparent"
+        ) {
+          this.fillTriangle(cell.vertices, options.backgroundColor);
+        }
+      }
+    });
+
+    // Draw grid lines if enabled
+    if (options.showGrid) {
+      triangleCells.forEach((cell) => {
+        this.drawTriangleOutline(
+          cell.vertices,
+          options.gridLineColor || "#cccccc",
+          Math.max(0.5, options.strokeWidth * 0.3),
+        );
+      });
+    }
+
+    // Reset transformations
+    this.resetTransform();
+  }
+
+  /**
+   * Generate a unique ID for a triangle based on its position
+   */
+  private getTriangleId(cell: TriangleCell): string {
+    return `${cell.row}-${cell.col}-${cell.pointsUp}`;
+  }
+
+  /**
+   * Find which triangle contains the given point
+   */
+  public getTriangleAt(x: number, y: number): string | null {
+    const point: Point = { x, y };
+
+    for (const cell of this.triangleCells) {
+      if (this.isPointInTriangle(point, cell.vertices)) {
+        return this.getTriangleId(cell);
+      }
+    }
+
+    return null;
   }
 
   /**
