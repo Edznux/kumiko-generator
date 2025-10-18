@@ -6,8 +6,6 @@ import {
   KUMIKO_PATTERNS,
   getPatternNames,
   getPatternByName,
-  getPatternsByComplexity,
-  getPatternsByCategory,
 } from "./kumiko-patterns.js";
 
 interface AppState {
@@ -396,21 +394,7 @@ export class KumikoApp {
 
   private createPatternSelection(): void {
     // Create pattern selection in the bottom panel
-    const patternFilters = document.getElementById("pattern-filters");
     const patternGrid = document.getElementById("pattern-grid");
-
-    if (patternFilters) {
-      patternFilters.innerHTML = `
-        <button class="filter-btn active" data-filter="all">All</button>
-        <button class="filter-btn" data-filter="simple">Simple</button>
-        <button class="filter-btn" data-filter="medium">Medium</button>
-        <button class="filter-btn" data-filter="complex">Complex</button>
-        <button class="filter-btn" data-filter="geometric">Geometric</button>
-        <button class="filter-btn" data-filter="nature">Nature</button>
-        <button class="filter-btn" data-filter="abstract">Abstract</button>
-      `;
-    }
-
     if (patternGrid) {
       patternGrid.innerHTML = this.createPatternGrid();
       this.renderPatternPreviews();
@@ -600,17 +584,6 @@ export class KumikoApp {
         }
       });
     });
-
-    // Filter buttons
-    document.querySelectorAll(".filter-btn").forEach((btn) => {
-      btn.addEventListener("click", (e) => {
-        document
-          .querySelectorAll(".filter-btn")
-          .forEach((b) => b.classList.remove("active"));
-        (e.target as HTMLElement).classList.add("active");
-        this.filterPatterns((e.target as HTMLElement).dataset.filter || "all");
-      });
-    });
   }
 
   private attachColorEventListeners(): void {
@@ -659,10 +632,6 @@ export class KumikoApp {
           <h4>Selected: ${pattern.name} (${pattern.nameJapanese})</h4>
           <p>${pattern.description}</p>
           <p><strong>💡 Click on triangles in the grid to place this pattern</strong></p>
-          <div class="pattern-tags">
-            <span class="tag complexity-${pattern.complexity}">${pattern.complexity}</span>
-            <span class="tag category-${pattern.category}">${pattern.category}</span>
-          </div>
         `;
       }
 
@@ -672,46 +641,6 @@ export class KumikoApp {
         statusElement.textContent = `${pattern.name} (${pattern.nameJapanese})`;
       }
     }
-  }
-
-  private filterPatterns(filter: string): void {
-    let patterns;
-    switch (filter) {
-      case "simple":
-      case "medium":
-      case "complex":
-        patterns = getPatternsByComplexity(filter as any);
-        break;
-      case "geometric":
-      case "nature":
-      case "abstract":
-        patterns = getPatternsByCategory(filter as any);
-        break;
-      default:
-        patterns = Object.values(KUMIKO_PATTERNS);
-    }
-
-    // Get the pattern names that match the filter
-    const filteredPatternNames = patterns
-      .map((pattern) => {
-        return Object.keys(KUMIKO_PATTERNS).find(
-          (k) => KUMIKO_PATTERNS[k] === pattern,
-        );
-      })
-      .filter(Boolean) as string[];
-
-    // Show/hide pattern items based on filter
-    document.querySelectorAll(".pattern-item").forEach((item) => {
-      const patternName = (item as HTMLElement).dataset.pattern;
-      if (
-        filter === "all" ||
-        (patternName && filteredPatternNames.includes(patternName))
-      ) {
-        (item as HTMLElement).style.display = "flex";
-      } else {
-        (item as HTMLElement).style.display = "none";
-      }
-    });
   }
 
   private showColorPresets(): void {
@@ -781,12 +710,6 @@ export class KumikoApp {
 
     // Random orientation
     this.state.triangleOrientation = Math.random() > 0.5 ? "up" : "sideways";
-
-    // Random size
-    this.state.size = 30 + Math.floor(Math.random() * 100);
-
-    // Random stroke width
-    this.state.strokeWidth = 0.5 + Math.random() * 3;
 
     this.createControls();
     this.render();

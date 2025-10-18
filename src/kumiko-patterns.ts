@@ -17,8 +17,6 @@ export interface KumikoPattern {
   nameJapanese: string;
   description: string;
   lines: Line[];
-  complexity: "simple" | "medium" | "complex";
-  category: "geometric" | "nature" | "abstract";
 }
 
 // Utility function to create normalized patterns (0-1 coordinate system)
@@ -41,11 +39,9 @@ export const KUMIKO_PATTERNS: Record<string, KumikoPattern> = {
     nameJapanese: "三角菱",
     description:
       "Triangles forming diamond patterns where points meet their mirrored opposites",
-    complexity: "simple",
-    category: "geometric",
     lines: [
       // Full triangle outline to emphasize rhombus formation
-      createLine(0.5, 0, 0, 1), // Top/bottom point to left corner
+      createLine(0, 0, 0, 1), // Top/bottom point to left corner
       createLine(0, 1, 1, 1), // Left corner to right corner (base)
       createLine(1, 1, 0.5, 0), // Right corner back to top/bottom point
       // Internal lines to show the diamond structure
@@ -53,116 +49,6 @@ export const KUMIKO_PATTERNS: Record<string, KumikoPattern> = {
       createLine(0.5, 0, 0.5, 1), // Vertical line from point to base
     ],
   },
-
-  // Simple triangle outline for clear rhombus visualization
-  SIMPLE_TRIANGLE: {
-    name: "Simple Triangle",
-    nameJapanese: "単純三角",
-    description:
-      "Clean triangle outlines that form perfect rhombi when tessellated",
-    complexity: "simple",
-    category: "geometric",
-    lines: [
-      // Just the triangle outline - clean and simple
-      createLine(0.5, 0, 0, 1), // Point to left corner
-      createLine(0, 1, 1, 1), // Base line
-      createLine(1, 1, 0.5, 0), // Right corner to point
-    ],
-  },
-
-  // Diamond grid pattern - explicitly shows rhombus formed by triangle pairs
-  DIAMOND_GRID: {
-    name: "Diamond Grid",
-    nameJapanese: "菱格子",
-    description:
-      "Explicit diamond/rhombus grid where triangle pairs form complete diamonds",
-    complexity: "simple",
-    category: "geometric",
-    lines: [
-      // Draw the rhombus outline that will be formed by two triangles
-      // This pattern draws lines that will connect across triangle boundaries
-      createLine(0, 0.5, 0.5, 0), // Left to top point
-      createLine(0.5, 0, 1, 0.5), // Top point to right
-      createLine(1, 0.5, 0.5, 1), // Right to bottom point
-      createLine(0.5, 1, 0, 0.5), // Bottom point to left
-      // Center cross for structure
-      createLine(0, 0.5, 1, 0.5), // Horizontal center line
-      createLine(0.5, 0, 0.5, 1), // Vertical center line
-    ],
-  },
-
-  // Perfect rhombus pattern optimized for tessellation
-  PERFECT_RHOMBUS: {
-    name: "Perfect Rhombus",
-    nameJapanese: "完璧菱",
-    description:
-      "Clean rhombus formation where triangle pairs create perfect diamonds",
-    complexity: "simple",
-    category: "geometric",
-    lines: [
-      // Simple triangle outline that will form perfect rhombi when tessellated
-      createLine(0.5, 0, 0, 0.866), // From triangle tip to left base corner
-      createLine(0, 0.866, 1, 0.866), // Base line of triangle
-      createLine(1, 0.866, 0.5, 0), // From right base corner back to tip
-    ],
-  },
-
-  // Rhombus outline pattern - draws explicit diamond shapes
-  RHOMBUS_OUTLINE: {
-    name: "Rhombus Outline",
-    nameJapanese: "菱形輪郭",
-    description:
-      "Explicit rhombus outlines that form when triangles meet at their points",
-    complexity: "simple",
-    category: "geometric",
-    lines: [
-      // Draw diamond/rhombus shape that spans across triangle boundaries
-      createLine(0.5, 0, 0.25, 0.433), // Top point to left middle
-      createLine(0.25, 0.433, 0.5, 0.866), // Left middle to bottom point
-      createLine(0.5, 0.866, 0.75, 0.433), // Bottom point to right middle
-      createLine(0.75, 0.433, 0.5, 0), // Right middle back to top point
-      // Center marker
-      createLine(0.4, 0.433, 0.6, 0.433), // Small horizontal center line
-    ],
-  },
-
-  // Test pattern to understand coordinate mapping
-  TEST_COORDINATES: {
-    name: "Test Coordinates",
-    nameJapanese: "座標試験",
-    description: "Test pattern to visualize coordinate mapping in triangles",
-    complexity: "simple",
-    category: "geometric",
-    lines: [
-      // Draw lines to show coordinate mapping
-      createLine(0, 0, 1, 0), // Top edge of coordinate space
-      createLine(0, 1, 1, 1), // Bottom edge of coordinate space
-      createLine(0, 0, 0, 1), // Left edge of coordinate space
-      createLine(1, 0, 1, 1), // Right edge of coordinate space
-      createLine(0, 0, 1, 1), // Diagonal from top-left to bottom-right
-      createLine(1, 0, 0, 1), // Diagonal from top-right to bottom-left
-      createLine(0.5, 0, 0.5, 1), // Vertical center line
-      createLine(0, 0.5, 1, 0.5), // Horizontal center line
-    ],
-  },
-
-  // Basic geometric patterns
-  SHIPPO: {
-    name: "Shippo",
-    nameJapanese: "七宝",
-    description: "Seven treasures - interlocking circles",
-    complexity: "medium",
-    category: "geometric",
-    lines: [
-      // Outer diamond frame
-      createLine(0, 0, 1, 0.5),
-      // Inner cross
-      createLine(1, 0.5, 0, 1),
-      // Corner decorations
-      createLine(0, 0, 0, 1),
-    ],
-  },
-
   // ASANOHA: {
   //   name: "Asanoha",
   //   nameJapanese: "麻の葉",
@@ -550,20 +436,4 @@ export const getPatternNames = (): string[] => {
 
 export const getPatternByName = (name: string): KumikoPattern | null => {
   return KUMIKO_PATTERNS[name] || null;
-};
-
-export const getPatternsByComplexity = (
-  complexity: "simple" | "medium" | "complex",
-): KumikoPattern[] => {
-  return Object.values(KUMIKO_PATTERNS).filter(
-    (pattern) => pattern.complexity === complexity,
-  );
-};
-
-export const getPatternsByCategory = (
-  category: "geometric" | "nature" | "abstract",
-): KumikoPattern[] => {
-  return Object.values(KUMIKO_PATTERNS).filter(
-    (pattern) => pattern.category === category,
-  );
 };
