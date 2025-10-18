@@ -179,7 +179,8 @@ export class KumikoApp {
         console.log(
           `Mouse: (${mouseX.toFixed(1)}, ${mouseY.toFixed(1)}) | ` +
             `Canvas: (${canvasX.toFixed(1)}, ${canvasY.toFixed(1)}) | ` +
-            `Triangle: ${triangleInfo.id} at (${triangleInfo.center.x.toFixed(1)}, ${triangleInfo.center.y.toFixed(1)})`,
+            `Triangle: X=${triangleInfo.col}, Y=${triangleInfo.row} (${triangleInfo.pointsUp ? "up" : "down"}) | ` +
+            `Center: (${triangleInfo.center.x.toFixed(1)}, ${triangleInfo.center.y.toFixed(1)})`,
         );
       } else {
         console.log(

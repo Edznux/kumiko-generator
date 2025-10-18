@@ -43,10 +43,7 @@ export const KUMIKO_PATTERNS: Record<string, KumikoPattern> = {
       // Full triangle outline to emphasize rhombus formation
       createLine(0, 0, 0, 1), // Top/bottom point to left corner
       createLine(0, 1, 1, 1), // Left corner to right corner (base)
-      createLine(1, 1, 0.5, 0), // Right corner back to top/bottom point
-      // Internal lines to show the diamond structure
-      createLine(0.25, 0.5, 0.75, 0.5), // Horizontal center line
-      createLine(0.5, 0, 0.5, 1), // Vertical line from point to base
+      createLine(1, 1, 0, 0), // Right corner back to top/bottom point
     ],
   },
   // ASANOHA: {
