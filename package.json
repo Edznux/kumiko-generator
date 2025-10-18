@@ -6,7 +6,7 @@
   "scripts": {
     "build": "tsc && cp src/index.html dist/",
     "dev": "tsc --watch",
-    "start": "http-server dist -p 3000 -o",
+    "start": "http-server . -p 3000 -o",
     "clean": "rm -rf dist"
   },
   "devDependencies": {

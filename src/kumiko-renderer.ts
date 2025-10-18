@@ -16,6 +16,7 @@ export interface RenderOptions {
   strokeWidth: number;
   gridLineColor: string;
   showGrid: boolean;
+  showBoundingBoxes?: boolean;
   zoom: number;
   panX: number;
   panY: number;
@@ -67,10 +68,9 @@ export class KumikoRenderer {
     orientation: "up" | "sideways",
   ): TriangleCell[] {
     const cells: TriangleCell[] = [];
-    const padding = 20;
-
     // Calculate triangle dimensions
-    const height = (triangleSize * Math.sqrt(3)) / 2;
+    // const height = (triangleSize * Math.sqrt(3)) / 2;
+    const height = triangleSize;
     const width = triangleSize;
 
     let effectiveWidth: number;
@@ -79,17 +79,16 @@ export class KumikoRenderer {
     let colWidth: number;
 
     if (orientation === "up") {
-      // Perfect rhombus tessellation - triangles meet at points to form diamonds
-      effectiveWidth = this.canvas.width - 2 * padding;
-      effectiveHeight = this.canvas.height - 2 * padding;
-      rowHeight = height * 0.866; // Proper tessellation height (sqrt(3)/2 * height)
-      colWidth = width * 0.5; // Half width offset for alternating rows
+      effectiveWidth = this.canvas.width;
+      effectiveHeight = this.canvas.height;
+      rowHeight = height;
+      colWidth = width / 2;
     } else {
       // Sideways orientation - proper tessellation spacing
-      effectiveWidth = this.canvas.width - 2 * padding;
-      effectiveHeight = this.canvas.height - 2 * padding;
-      rowHeight = height * 0.5; // Same tessellation ratio as upward orientation
-      colWidth = width * 0.5; // Half width for alternating columns
+      effectiveWidth = this.canvas.width;
+      effectiveHeight = this.canvas.height;
+      rowHeight = height;
+      colWidth = width;
     }
 
     const numRows = Math.ceil(effectiveHeight / rowHeight) + 2;
@@ -102,14 +101,8 @@ export class KumikoRenderer {
         let vertices: Point[];
 
         if (orientation === "up") {
-          centerX = padding + col * colWidth;
-          centerY = padding + row * rowHeight + height / 3;
-
-          // Offset every other row for proper tessellation
-          if (row % 2 === 1) {
-            centerX += colWidth;
-          }
-
+          centerX = col * colWidth;
+          centerY = row * rowHeight + height / 3;
           // Alternate triangle direction to form rhombi
           pointsUp = (row + col) % 2 === 0;
 
@@ -130,13 +123,8 @@ export class KumikoRenderer {
           }
         } else {
           // Sideways orientation - rotate the coordinate system
-          centerX = padding + col * colWidth;
-          centerY = padding + row * rowHeight + height / 3;
-
-          // Offset every other row for proper tessellation
-          if (row % 2 === 1) {
-            centerX += colWidth;
-          }
+          centerX = col * colWidth;
+          centerY = row * rowHeight + height / 3;
 
           // Alternate triangle direction to form rhombi
           pointsUp = (row + col) % 2 === 0;
@@ -364,6 +352,38 @@ export class KumikoRenderer {
   }
 
   /**
+   * Draw a bounding box around a triangle for debugging
+   */
+  private drawTriangleBoundingBox(
+    vertices: Point[],
+    triangleId: string,
+    color: string = "#ff0000",
+    strokeWidth: number = 1,
+  ): void {
+    // Calculate bounding box
+    const minX = Math.min(...vertices.map((v) => v.x));
+    const maxX = Math.max(...vertices.map((v) => v.x));
+    const minY = Math.min(...vertices.map((v) => v.y));
+    const maxY = Math.max(...vertices.map((v) => v.y));
+
+    // Draw bounding box rectangle
+    this.ctx.strokeStyle = color;
+    this.ctx.lineWidth = strokeWidth;
+    this.ctx.setLineDash([5, 5]); // Dashed line
+
+    this.ctx.beginPath();
+    this.ctx.rect(minX, minY, maxX - minX, maxY - minY);
+    this.ctx.stroke();
+
+    this.ctx.setLineDash([]); // Reset line dash
+
+    // Draw triangle ID label
+    this.ctx.fillStyle = color;
+    this.ctx.font = "10px Arial";
+    this.ctx.fillText(triangleId, minX + 2, minY + 12);
+  }
+
+  /**
    * Draw a pattern line within a triangle
    */
   private drawPatternLine(
@@ -452,6 +472,14 @@ export class KumikoRenderer {
       });
     }
 
+    // Draw bounding boxes if enabled
+    if (options.showBoundingBoxes) {
+      triangleCells.forEach((cell) => {
+        const triangleId = this.getTriangleId(cell);
+        this.drawTriangleBoundingBox(cell.vertices, triangleId, "#ff0000", 1);
+      });
+    }
+
     // Reset transformations
     this.resetTransform();
   }
@@ -513,6 +541,14 @@ export class KumikoRenderer {
           options.gridLineColor || "#cccccc",
           Math.max(0.5, options.strokeWidth * 0.3),
         );
+      });
+    }
+
+    // Draw bounding boxes if enabled
+    if (options.showBoundingBoxes) {
+      triangleCells.forEach((cell) => {
+        const triangleId = this.getTriangleId(cell);
+        this.drawTriangleBoundingBox(cell.vertices, triangleId, "#ff0000", 1);
       });
     }
 

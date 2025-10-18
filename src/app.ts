@@ -17,6 +17,7 @@ interface AppState {
   backgroundColor: string;
   strokeWidth: number;
   showGrid: boolean;
+  showBoundingBoxes: boolean;
   gridLineColor: string;
   zoom: number;
   panX: number;
@@ -55,6 +56,7 @@ export class KumikoApp {
       backgroundColor: "#ecf0f1",
       strokeWidth: 2,
       showGrid: true,
+      showBoundingBoxes: false,
       gridLineColor: "#cccccc",
       zoom: 1.0,
       panX: 0,
@@ -314,6 +316,10 @@ export class KumikoApp {
               <input type="checkbox" id="show-grid" ${this.state.showGrid ? "checked" : ""}>
               <span>Show Grid Lines</span>
             </label>
+            <label class="radio-label">
+              <input type="checkbox" id="show-bounding-boxes" ${this.state.showBoundingBoxes ? "checked" : ""}>
+              <span>Show Bounding Boxes (Debug)</span>
+            </label>
             <div class="color-row" style="margin-top: 10px;">
               <label for="grid-color" style="font-size: 12px;">Grid Color:</label>
               <input type="color" id="grid-color" value="${this.state.gridLineColor}">
@@ -371,7 +377,7 @@ export class KumikoApp {
           <div style="font-size: 11px; color: #6c757d; margin-top: 8px;">
             <strong>Keyboard Shortcuts:</strong><br>
             F - Fill All | C - Clear All | R - Randomize<br>
-            G - Toggle Grid | ESC - Reset View<br>
+            G - Toggle Grid | B - Toggle Bounding Boxes | ESC - Reset View<br>
             <strong>Mouse:</strong> Left-click - Place | Right-click - Remove
           </div>
         </div>
@@ -439,6 +445,7 @@ export class KumikoApp {
             strokeWidth: 1,
             gridLineColor: "#ddd",
             showGrid: false,
+            showBoundingBoxes: false,
             zoom: 1.0,
             panX: 0,
             panY: 0,
@@ -493,6 +500,14 @@ export class KumikoApp {
     const gridColor = document.getElementById("grid-color") as HTMLInputElement;
     gridColor?.addEventListener("change", (e) => {
       this.state.gridLineColor = (e.target as HTMLInputElement).value;
+      this.render();
+    });
+
+    const showBoundingBoxes = document.getElementById(
+      "show-bounding-boxes",
+    ) as HTMLInputElement;
+    showBoundingBoxes?.addEventListener("change", (e) => {
+      this.state.showBoundingBoxes = (e.target as HTMLInputElement).checked;
       this.render();
     });
 
@@ -723,6 +738,7 @@ export class KumikoApp {
       backgroundColor: this.state.backgroundColor,
       strokeWidth: this.state.strokeWidth,
       showGrid: this.state.showGrid,
+      showBoundingBoxes: this.state.showBoundingBoxes,
       gridLineColor: this.state.gridLineColor,
       zoom: this.state.zoom,
       panX: this.state.panX,
@@ -908,6 +924,17 @@ export class KumikoApp {
         ) as HTMLInputElement;
         if (showGridCheckbox) {
           showGridCheckbox.checked = this.state.showGrid;
+        }
+        this.render();
+        break;
+      case "b":
+        event.preventDefault();
+        this.state.showBoundingBoxes = !this.state.showBoundingBoxes;
+        const showBoundingBoxesCheckbox = document.getElementById(
+          "show-bounding-boxes",
+        ) as HTMLInputElement;
+        if (showBoundingBoxesCheckbox) {
+          showBoundingBoxesCheckbox.checked = this.state.showBoundingBoxes;
         }
         this.render();
         break;
