@@ -124,7 +124,7 @@ export class KumikoRenderer {
         } else {
           // Sideways orientation - rotate the coordinate system
           centerX = col * colWidth;
-          centerY = row * rowHeight + height / 3;
+          centerY = row * (rowHeight / 2) + height / 3;
 
           // Alternate triangle direction to form rhombi
           pointsUp = (row + col) % 2 === 0;
@@ -132,9 +132,9 @@ export class KumikoRenderer {
           if (pointsUp) {
             // Triangle pointing right - tip at right, base at left
             vertices = [
-              { x: centerX + (height * 2) / 3, y: centerY }, // Right point
-              { x: centerX - height / 3, y: centerY - width / 2 }, // Left top
-              { x: centerX - height / 3, y: centerY + width / 2 }, // Left bottom
+              { x: centerX + height / 3, y: centerY }, // Right point
+              { x: centerX - (height * 2) / 3, y: centerY - width / 2 }, // Left top
+              { x: centerX - (height * 2) / 3, y: centerY + width / 2 }, // Left bottom
             ];
           } else {
             // Triangle pointing left - tip at left, base at right
@@ -572,6 +572,36 @@ export class KumikoRenderer {
     for (const cell of this.triangleCells) {
       if (this.isPointInTriangle(point, cell.vertices)) {
         return this.getTriangleId(cell);
+      }
+    }
+
+    return null;
+  }
+
+  /**
+   * Get triangle cell information at a given point
+   */
+  public getTriangleInfoAt(
+    x: number,
+    y: number,
+  ): {
+    id: string;
+    center: Point;
+    row: number;
+    col: number;
+    pointsUp: boolean;
+  } | null {
+    const point: Point = { x, y };
+
+    for (const cell of this.triangleCells) {
+      if (this.isPointInTriangle(point, cell.vertices)) {
+        return {
+          id: this.getTriangleId(cell),
+          center: cell.center,
+          row: cell.row,
+          col: cell.col,
+          pointsUp: cell.pointsUp,
+        };
       }
     }
 

@@ -163,6 +163,32 @@ export class KumikoApp {
     });
 
     this.canvas.addEventListener("mousemove", (e: MouseEvent) => {
+      // Get mouse position relative to canvas
+      const rect = this.canvas.getBoundingClientRect();
+      const mouseX = e.clientX - rect.left;
+      const mouseY = e.clientY - rect.top;
+
+      // Convert screen coordinates to canvas coordinates accounting for zoom and pan
+      const canvasX = (mouseX - this.state.panX) / this.state.zoom;
+      const canvasY = (mouseY - this.state.panY) / this.state.zoom;
+
+      // Get triangle information at mouse position
+      const triangleInfo = this.renderer.getTriangleInfoAt(canvasX, canvasY);
+
+      if (triangleInfo) {
+        console.log(
+          `Mouse: (${mouseX.toFixed(1)}, ${mouseY.toFixed(1)}) | ` +
+            `Canvas: (${canvasX.toFixed(1)}, ${canvasY.toFixed(1)}) | ` +
+            `Triangle: ${triangleInfo.id} at (${triangleInfo.center.x.toFixed(1)}, ${triangleInfo.center.y.toFixed(1)})`,
+        );
+      } else {
+        console.log(
+          `Mouse: (${mouseX.toFixed(1)}, ${mouseY.toFixed(1)}) | ` +
+            `Canvas: (${canvasX.toFixed(1)}, ${canvasY.toFixed(1)}) | ` +
+            `Triangle: none`,
+        );
+      }
+
       if (isDragging) {
         const deltaX = e.clientX - lastMouseX;
         const deltaY = e.clientY - lastMouseY;
