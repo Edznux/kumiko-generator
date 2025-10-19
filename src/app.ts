@@ -22,6 +22,7 @@ interface AppState {
   zoom: number;
   panX: number;
   panY: number;
+  debugCoordinates: boolean;
 }
 
 export class KumikoApp {
@@ -61,6 +62,7 @@ export class KumikoApp {
       zoom: 1.0,
       panX: 0,
       panY: 0,
+      debugCoordinates: false,
     };
 
     this.init();
@@ -172,22 +174,43 @@ export class KumikoApp {
       const canvasX = (mouseX - this.state.panX) / this.state.zoom;
       const canvasY = (mouseY - this.state.panY) / this.state.zoom;
 
-      // Get triangle information at mouse position
-      const triangleInfo = this.renderer.getTriangleInfoAt(canvasX, canvasY);
+      // Get triangle information at mouse position (only log if debug mode is on)
+      if (this.state.debugCoordinates) {
+        const triangleInfo = this.renderer.getTriangleInfoAt(canvasX, canvasY);
 
-      if (triangleInfo) {
-        console.log(
-          `Mouse: (${mouseX.toFixed(1)}, ${mouseY.toFixed(1)}) | ` +
-            `Canvas: (${canvasX.toFixed(1)}, ${canvasY.toFixed(1)}) | ` +
-            `Triangle: X=${triangleInfo.col}, Y=${triangleInfo.row} (${triangleInfo.pointsUp ? "up" : "down"}) | ` +
-            `Center: (${triangleInfo.center.x.toFixed(1)}, ${triangleInfo.center.y.toFixed(1)})`,
-        );
-      } else {
-        console.log(
-          `Mouse: (${mouseX.toFixed(1)}, ${mouseY.toFixed(1)}) | ` +
-            `Canvas: (${canvasX.toFixed(1)}, ${canvasY.toFixed(1)}) | ` +
-            `Triangle: none`,
-        );
+        if (triangleInfo) {
+          // Get triangle vertices to calculate normalized coordinates
+          const triangleCell = this.renderer
+            .getTriangleCells()
+            .find((cell) => this.getTriangleId(cell) === triangleInfo.id);
+
+          let normalizedInfo = "";
+          if (triangleCell) {
+            const normalizedCoords =
+              this.renderer.getNormalizedCoordinatesInTriangle(
+                { x: canvasX, y: canvasY },
+                triangleCell.vertices,
+              );
+
+            if (normalizedCoords) {
+              normalizedInfo = ` | ✨ Norm: (${normalizedCoords.x.toFixed(3)}, ${normalizedCoords.y.toFixed(3)})`;
+            }
+          }
+
+          console.log(
+            `Mouse: (${mouseX.toFixed(1)}, ${mouseY.toFixed(1)}) | ` +
+              `Canvas: (${canvasX.toFixed(1)}, ${canvasY.toFixed(1)}) | ` +
+              `Triangle: X=${triangleInfo.col}, Y=${triangleInfo.row} (${triangleInfo.pointsUp ? "up" : "down"}) | ` +
+              `Center: (${triangleInfo.center.x.toFixed(1)}, ${triangleInfo.center.y.toFixed(1)})` +
+              normalizedInfo,
+          );
+        } else {
+          console.log(
+            `Mouse: (${mouseX.toFixed(1)}, ${mouseY.toFixed(1)}) | ` +
+              `Canvas: (${canvasX.toFixed(1)}, ${canvasY.toFixed(1)}) | ` +
+              `Triangle: none`,
+          );
+        }
       }
 
       if (isDragging) {
@@ -671,8 +694,7 @@ export class KumikoApp {
       const infoElement = document.getElementById("pattern-info-display");
       if (infoElement) {
         infoElement.innerHTML = `
-          <h4>Selected: ${pattern.name} (${pattern.nameJapanese})</h4>
-          <p>${pattern.description}</p>
+          <h4>Selected: ${pattern.name}</h4>
           <p><strong>💡 Click on triangles in the grid to place this pattern</strong></p>
         `;
       }
@@ -680,7 +702,7 @@ export class KumikoApp {
       // Update status bar
       const statusElement = document.getElementById("selected-pattern-name");
       if (statusElement) {
-        statusElement.textContent = `${pattern.name} (${pattern.nameJapanese})`;
+        statusElement.textContent = `${pattern.name}`;
       }
     }
   }
@@ -827,6 +849,48 @@ export class KumikoApp {
 
     // Find which triangle was clicked
     const triangleId = this.renderer.getTriangleAt(canvasX, canvasY);
+    const triangleInfo = this.renderer.getTriangleInfoAt(canvasX, canvasY);
+
+    if (triangleInfo) {
+      // Get triangle vertices to calculate normalized coordinates
+      const triangleCell = this.renderer
+        .getTriangleCells()
+        .find((cell) => this.getTriangleId(cell) === triangleInfo.id);
+
+      if (triangleCell) {
+        // Calculate normalized coordinates (0-1) within the triangle
+        const normalizedCoords =
+          this.renderer.getNormalizedCoordinatesInTriangle(
+            { x: canvasX, y: canvasY },
+            triangleCell.vertices,
+          );
+
+        if (normalizedCoords) {
+          console.log("🎯 Coordinate Mapping (Left Click):");
+          console.log(`  📍 Triangle: ${triangleInfo.id}`);
+          console.log(
+            `  🖱️  Click position: (${canvasX.toFixed(2)}, ${canvasY.toFixed(2)})`,
+          );
+          console.log(`  📐 Triangle vertices:`);
+          console.log(
+            `     A: (${triangleCell.vertices[0].x.toFixed(2)}, ${triangleCell.vertices[0].y.toFixed(2)})`,
+          );
+          console.log(
+            `     B: (${triangleCell.vertices[1].x.toFixed(2)}, ${triangleCell.vertices[1].y.toFixed(2)})`,
+          );
+          console.log(
+            `     C: (${triangleCell.vertices[2].x.toFixed(2)}, ${triangleCell.vertices[2].y.toFixed(2)})`,
+          );
+          console.log(
+            `  ✨ Normalized (0-1): x=${normalizedCoords.x.toFixed(4)}, y=${normalizedCoords.y.toFixed(4)}`,
+          );
+          console.log(
+            `  📝 For pattern: createLine(${normalizedCoords.x.toFixed(4)}, ${normalizedCoords.y.toFixed(4)}, x2, y2)`,
+          );
+          console.log("─".repeat(60));
+        }
+      }
+    }
 
     if (triangleId && this.state.selectedPattern) {
       // Set the pattern for this specific triangle
@@ -846,6 +910,48 @@ export class KumikoApp {
 
     // Find which triangle was clicked
     const triangleId = this.renderer.getTriangleAt(canvasX, canvasY);
+    const triangleInfo = this.renderer.getTriangleInfoAt(canvasX, canvasY);
+
+    if (triangleInfo) {
+      // Get triangle vertices to calculate normalized coordinates
+      const triangleCell = this.renderer
+        .getTriangleCells()
+        .find((cell) => this.getTriangleId(cell) === triangleInfo.id);
+
+      if (triangleCell) {
+        // Calculate normalized coordinates (0-1) within the triangle
+        const normalizedCoords =
+          this.renderer.getNormalizedCoordinatesInTriangle(
+            { x: canvasX, y: canvasY },
+            triangleCell.vertices,
+          );
+
+        if (normalizedCoords) {
+          console.log("🎯 Coordinate Mapping (Right Click):");
+          console.log(`  📍 Triangle: ${triangleInfo.id}`);
+          console.log(
+            `  🖱️  Click position: (${canvasX.toFixed(2)}, ${canvasY.toFixed(2)})`,
+          );
+          console.log(`  📐 Triangle vertices:`);
+          console.log(
+            `     A: (${triangleCell.vertices[0].x.toFixed(2)}, ${triangleCell.vertices[0].y.toFixed(2)})`,
+          );
+          console.log(
+            `     B: (${triangleCell.vertices[1].x.toFixed(2)}, ${triangleCell.vertices[1].y.toFixed(2)})`,
+          );
+          console.log(
+            `     C: (${triangleCell.vertices[2].x.toFixed(2)}, ${triangleCell.vertices[2].y.toFixed(2)})`,
+          );
+          console.log(
+            `  ✨ Normalized (0-1): x=${normalizedCoords.x.toFixed(4)}, y=${normalizedCoords.y.toFixed(4)}`,
+          );
+          console.log(
+            `  📝 For pattern: createLine(${normalizedCoords.x.toFixed(4)}, ${normalizedCoords.y.toFixed(4)}, x2, y2)`,
+          );
+          console.log("─".repeat(60));
+        }
+      }
+    }
 
     if (triangleId) {
       // Remove the pattern from this specific triangle
@@ -968,6 +1074,27 @@ export class KumikoApp {
       case "escape":
         event.preventDefault();
         this.resetView();
+        break;
+      case "d":
+        event.preventDefault();
+        this.state.debugCoordinates = !this.state.debugCoordinates;
+        console.log(
+          `🐛 Debug coordinates mode: ${this.state.debugCoordinates ? "✅ ON" : "❌ OFF"}`,
+        );
+        if (this.state.debugCoordinates) {
+          console.log(
+            "🖱️  Move mouse over triangles to see live normalized coordinates",
+          );
+          console.log(
+            "👆 Click/right-click triangles for detailed coordinate mapping",
+          );
+          console.log(
+            "📐 Coordinates range from 0 to 1 for easy pattern creation",
+          );
+          console.log("═".repeat(60));
+        } else {
+          console.log("🤫 Mouse coordinate logging disabled");
+        }
         break;
     }
   }

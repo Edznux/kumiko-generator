@@ -609,6 +609,56 @@ export class KumikoRenderer {
   }
 
   /**
+   * Calculate normalized coordinates (0-1) within a triangle
+   * Given a point inside a triangle, return its position as normalized coordinates
+   */
+  public getNormalizedCoordinatesInTriangle(
+    point: Point,
+    triangleVertices: Point[],
+  ): Point | null {
+    const [A, B, C] = triangleVertices;
+
+    // Check if point is inside triangle first
+    if (!this.isPointInTriangle(point, triangleVertices)) {
+      return null;
+    }
+
+    // Use barycentric coordinates to find normalized position
+    // Convert from actual coordinates back to normalized (0-1) space
+    const denominator = (B.y - C.y) * (A.x - C.x) + (C.x - B.x) * (A.y - C.y);
+
+    if (Math.abs(denominator) < 1e-10) {
+      return null; // Degenerate triangle
+    }
+
+    const a =
+      ((B.y - C.y) * (point.x - C.x) + (C.x - B.x) * (point.y - C.y)) /
+      denominator;
+    const b =
+      ((C.y - A.y) * (point.x - C.x) + (A.x - C.x) * (point.y - C.y)) /
+      denominator;
+    const c = 1 - a - b;
+
+    // For our normalized coordinate system where:
+    // A is at (0,0), B is at (1,0), C is at (0,1)
+    // We can derive the normalized coordinates as:
+    const normalizedX = b; // Distance along AB edge (0 to 1)
+    const normalizedY = c; // Distance along AC edge (0 to 1)
+
+    return {
+      x: Math.max(0, Math.min(1, normalizedX)),
+      y: Math.max(0, Math.min(1, normalizedY)),
+    };
+  }
+
+  /**
+   * Get triangle cells for coordinate calculations
+   */
+  public getTriangleCells(): TriangleCell[] {
+    return this.triangleCells;
+  }
+
+  /**
    * Render a single large triangle (for preview)
    */
   public renderSingle(pattern: KumikoPattern, options: RenderOptions): void {
